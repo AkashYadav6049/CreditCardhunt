@@ -2,7 +2,7 @@
 
 ## What Was Built
 
-I've set up a complete **MongoDB + Node.js backend** for your CardSahi.in website with a full admin panel for managing credit card listings.
+I've set up a complete **MongoDB + Node.js backend** for your CreditCardHunt.in website with a full admin panel for managing credit card listings.
 
 ---
 

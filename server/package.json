@@ -1,7 +1,7 @@
 {
-  "name": "cardsahi-backend",
+  "name": "creditcardhunt-backend",
   "version": "1.0.0",
-  "description": "CardSahi.in Backend API",
+  "description": "CreditCardHunt.in Backend API",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
@@ -9,13 +9,15 @@
     "seed": "node scripts/seed.js",
     "db:info": "node scripts/dbInfo.js",
     "db:drop-old-card": "node scripts/dropOldCardCollection.js",
-    "import:excel": "node scripts/importExcel.js"
+    "import:excel": "node scripts/importExcel.js",
+    "sync-admin": "node scripts/syncSuperAdminFromEnv.js"
   },
   "dependencies": {
     "bcrypt": "^5.1.1",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.21.1",
+    "express-async-errors": "^3.1.1",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.8.3",
     "xlsx": "^0.18.5"

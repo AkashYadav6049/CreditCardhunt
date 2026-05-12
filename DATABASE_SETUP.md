@@ -1,4 +1,4 @@
-# 🗄️ Database Setup Guide for CardSahi.in
+# 🗄️ Database Setup Guide for CreditCardHunt.in
 
 This guide will help you set up a MongoDB database to dynamically manage credit card listings.
 

@@ -16,6 +16,7 @@ import SitemapPage from './components/SitemapPage';
 import AdminPanel from './components/AdminPanel';
 import FormDesignPage from './components/FormDesignPage';
 import BlogPage, { BlogDesignPage } from './components/BlogPage';
+import DatabasePage from './components/DatabasePage';
 import HomeCampaignPopup from './components/HomeCampaignPopup';
 import {
   FeaturedCards,

@@ -1,9 +1,24 @@
-const defaultApiBase =
-  typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname)
-    ? 'http://localhost:5000/api'
-    : '/api';
+/**
+ * In Vite dev, use same-origin `/api` so the dev server can proxy to the backend (no cross-origin/CORS).
+ * Production / built preview on localhost without proxy still talks to :5000 unless VITE_API_URL is set.
+ */
+function resolveDefaultApiBase(): string {
+  if (typeof globalThis.window === 'undefined') {
+    return '/api';
+  }
+  const host = globalThis.window.location.hostname;
+  const isLocal = host === 'localhost' || host === '127.0.0.1';
+  if (import.meta.env.DEV && isLocal) {
+    return '/api';
+  }
+  if (isLocal) {
+    return 'http://localhost:5000/api';
+  }
+  return '/api';
+}
 
-const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || defaultApiBase;
+const envApi = (import.meta as any).env?.VITE_API_URL as string | undefined;
+export const API_BASE_URL = (envApi && envApi.trim()) || resolveDefaultApiBase();
 const AUTH_TOKEN_KEY = 'creditcardhunt_admin_token';
 
 export function getStoredAdminToken() {
@@ -21,7 +36,7 @@ export function clearStoredAdminToken() {
   window.localStorage.removeItem(AUTH_TOKEN_KEY);
 }
 
-function getAuthHeaders(extraHeaders: HeadersInit = {}): HeadersInit {
+export function getAuthHeaders(extraHeaders: HeadersInit = {}): HeadersInit {
   const token = getStoredAdminToken();
   return {
     'Content-Type': 'application/json',
@@ -35,6 +50,45 @@ interface APIResponse<T> {
   data?: T;
   error?: string;
   count?: number;
+}
+
+/** True when fetch never reached the server (offline, wrong port, CORS, etc.). */
+export type NetworkFailure = { networkFailure: true };
+
+export function explainNetworkError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err);
+  if (
+    /failed to fetch|networkerror|load failed|network request failed|unexpected end of json|unterminated string in json/i.test(
+      raw
+    )
+  ) {
+    const devProxy =
+      import.meta.env.DEV && API_BASE_URL === '/api'
+        ? ' The dev app calls /api on this port and Vite forwards to http://localhost:5000.'
+        : '';
+    return `Cannot reach the API (${API_BASE_URL}).${devProxy} Start the backend: cd server && npm run dev. In server/.env set PORT=5000 (or set VITE_API_URL in the frontend to match your API).`;
+  }
+  return raw;
+}
+
+/** Use instead of response.json() — avoids "Unexpected end of JSON input" on empty/HTML error bodies. */
+export async function parseResponseAsApiJson<T>(response: Response): Promise<APIResponse<T>> {
+  const text = await response.text();
+  const trimmed = text.trim();
+  if (!trimmed) {
+    return {
+      success: false,
+      error: `Empty response (HTTP ${response.status}). Start the API (cd server && npm run dev). Check MONGODB_URI in server/.env. Super admin is stored in MongoDB collection "adminusers" (password as hash). Run: cd server && npm run sync-admin — or set SYNC_SUPER_ADMIN_ON_START=true in server/.env to sync SUPER_ADMIN_* on each API start.`,
+    };
+  }
+  try {
+    return JSON.parse(trimmed) as APIResponse<T>;
+  } catch {
+    return {
+      success: false,
+      error: `Invalid JSON from server (HTTP ${response.status}). Check that the backend is running and not returning an HTML error page.`,
+    };
+  }
 }
 
 // Cards API
@@ -63,22 +117,19 @@ export const cardsAPI = {
     if (params?.limit) queryParams.append('limit', String(params.limit));
 
     const response = await fetch(`${API_BASE_URL}/cards?${queryParams.toString()}`);
-    const data: APIResponse<any[]> = await response.json();
-    return data;
+    return parseResponseAsApiJson<any[]>(response);
   },
 
   // Get single card by ID
   getById: async (id: string) => {
     const response = await fetch(`${API_BASE_URL}/cards/${id}`);
-    const data: APIResponse<any> = await response.json();
-    return data;
+    return parseResponseAsApiJson<any>(response);
   },
 
   // Get card by slug
   getBySlug: async (slug: string) => {
     const response = await fetch(`${API_BASE_URL}/cards/slug/${slug}`);
-    const data: APIResponse<any> = await response.json();
-    return data;
+    return parseResponseAsApiJson<any>(response);
   },
 
   // Create new card (admin only)
@@ -88,8 +139,7 @@ export const cardsAPI = {
       headers: getAuthHeaders(),
       body: JSON.stringify(cardData),
     });
-    const data: APIResponse<any> = await response.json();
-    return data;
+    return parseResponseAsApiJson<any>(response);
   },
 
   // Update card (admin only)
@@ -99,8 +149,7 @@ export const cardsAPI = {
       headers: getAuthHeaders(),
       body: JSON.stringify(cardData),
     });
-    const data: APIResponse<any> = await response.json();
-    return data;
+    return parseResponseAsApiJson<any>(response);
   },
 
   // Delete card (admin only)
@@ -109,41 +158,69 @@ export const cardsAPI = {
       method: 'DELETE',
       headers: getAuthHeaders(),
     });
-    const data: APIResponse<void> = await response.json();
-    return data;
+    return parseResponseAsApiJson<void>(response);
   },
 };
 
 // Authentication API
 export const authAPI = {
   login: async (email: string, password: string) => {
-    const response = await fetch(`${API_BASE_URL}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
-    });
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
 
-    const data = await response.json();
-    return data as APIResponse<{ token: string; user: any }>;
+      return await parseResponseAsApiJson<{ token: string; user: any }>(response);
+    } catch (e) {
+      return { success: false, error: explainNetworkError(e), networkFailure: true } as APIResponse<{
+        token: string;
+        user: any;
+      }> &
+        NetworkFailure;
+    }
   },
 
   me: async () => {
-    const response = await fetch(`${API_BASE_URL}/auth/me`, {
-      headers: getAuthHeaders(),
-    });
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/me`, {
+        headers: getAuthHeaders(),
+      });
 
-    const data = await response.json();
-    return data as APIResponse<any>;
+      return await parseResponseAsApiJson<any>(response);
+    } catch (e) {
+      return { success: false, error: explainNetworkError(e), networkFailure: true } as APIResponse<any> & NetworkFailure;
+    }
   },
 
   logout: async () => {
-    const response = await fetch(`${API_BASE_URL}/auth/logout`, {
-      method: 'POST',
-      headers: getAuthHeaders(),
-    });
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/logout`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+      });
 
-    const data = await response.json();
-    return data as APIResponse<void>;
+      return await parseResponseAsApiJson<void>(response);
+    } catch {
+      return { success: false, error: 'Could not reach server to log out.' } as APIResponse<void>;
+    }
+  },
+
+  /** Whether this session may open /database (bootstrap SUPER_ADMIN_EMAIL + super-admin only). */
+  databaseBrowserAccess: async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/database-browser-access`, {
+        headers: getAuthHeaders(),
+      });
+      return await parseResponseAsApiJson<{ allowed: boolean; envConfigured: boolean }>(response);
+    } catch (e) {
+      return {
+        success: false,
+        error: explainNetworkError(e),
+        networkFailure: true,
+      } as APIResponse<{ allowed: boolean; envConfigured: boolean }> & NetworkFailure;
+    }
   },
 };
 
@@ -154,8 +231,7 @@ export const teamAPI = {
       headers: getAuthHeaders(),
     });
 
-    const data = await response.json();
-    return data as APIResponse<any[]>;
+    return parseResponseAsApiJson<any[]>(response);
   },
 
   create: async (payload: { name: string; email: string; password: string; role?: 'super-admin' | 'team-member' }) => {
@@ -165,8 +241,7 @@ export const teamAPI = {
       body: JSON.stringify(payload),
     });
 
-    const data = await response.json();
-    return data as APIResponse<any>;
+    return parseResponseAsApiJson<any>(response);
   },
 
   update: async (id: string, payload: { name?: string; email?: string; password?: string; role?: 'super-admin' | 'team-member'; active?: boolean }) => {
@@ -176,8 +251,7 @@ export const teamAPI = {
       body: JSON.stringify(payload),
     });
 
-    const data = await response.json();
-    return data as APIResponse<any>;
+    return parseResponseAsApiJson<any>(response);
   },
 
   remove: async (id: string) => {
@@ -186,8 +260,7 @@ export const teamAPI = {
       headers: getAuthHeaders(),
     });
 
-    const data = await response.json();
-    return data as APIResponse<void>;
+    return parseResponseAsApiJson<void>(response);
   },
 };
 
@@ -195,8 +268,7 @@ export const teamAPI = {
 export const categoriesAPI = {
   getAll: async () => {
     const response = await fetch(`${API_BASE_URL}/categories`);
-    const data: APIResponse<any[]> = await response.json();
-    return data;
+    return parseResponseAsApiJson<any[]>(response);
   },
 };
 
@@ -204,20 +276,23 @@ export const categoriesAPI = {
 export const banksAPI = {
   getAll: async () => {
     const response = await fetch(`${API_BASE_URL}/banks`);
-    const data: APIResponse<any[]> = await response.json();
-    return data;
+    return parseResponseAsApiJson<any[]>(response);
   },
 
   getCardsByBank: async (bankSlug: string) => {
     const response = await fetch(`${API_BASE_URL}/banks/${bankSlug}`);
-    const data: APIResponse<any[]> = await response.json();
-    return data;
+    return parseResponseAsApiJson<any[]>(response);
   },
 };
 
 // Health check
 export const healthCheck = async () => {
   const response = await fetch(`${API_BASE_URL}/health`);
-  const data = await response.json();
-  return data;
+  const text = (await response.text()).trim();
+  if (!text) return { status: 'error', message: 'Empty response' };
+  try {
+    return JSON.parse(text) as { status?: string; message?: string };
+  } catch {
+    return { status: 'error', message: 'Invalid JSON' };
+  }
 };

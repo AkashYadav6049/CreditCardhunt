@@ -1,8 +1,22 @@
 const express = require('express');
 const AdminUser = require('../models/AdminUser');
-const { requireAuth, signAdminToken } = require('../middleware/auth');
+const { requireAuth, signAdminToken, getBootstrapSuperAdminEmail } = require('../middleware/auth');
 
 const router = express.Router();
+
+function adminToPublicJson(admin) {
+  if (!admin) return null;
+  return {
+    _id: admin._id != null ? String(admin._id) : undefined,
+    name: admin.name,
+    email: admin.email,
+    role: admin.role,
+    active: admin.active,
+    lastLogin: admin.lastLogin,
+    createdAt: admin.createdAt,
+    updatedAt: admin.updatedAt,
+  };
+}
 
 router.post('/login', async (req, res) => {
   try {
@@ -18,7 +32,15 @@ router.post('/login', async (req, res) => {
       return res.status(401).json({ success: false, error: 'Invalid credentials' });
     }
 
-    const isValid = await admin.comparePassword(password);
+    let isValid = false;
+    try {
+      isValid = await admin.comparePassword(password);
+    } catch {
+      return res.status(500).json({
+        success: false,
+        error: 'Account data is invalid. Run: cd server && npm run sync-admin',
+      });
+    }
     if (!isValid) {
       return res.status(401).json({ success: false, error: 'Invalid credentials' });
     }
@@ -26,22 +48,48 @@ router.post('/login', async (req, res) => {
     admin.lastLogin = new Date();
     await admin.save();
 
-    const token = signAdminToken(admin);
+    let token;
+    try {
+      token = signAdminToken(admin);
+    } catch {
+      return res.status(500).json({
+        success: false,
+        error: 'Could not create session token. Set a strong JWT_SECRET in server/.env and restart.',
+      });
+    }
 
     return res.json({
       success: true,
       data: {
         token,
-        user: admin,
+        user: adminToPublicJson(admin),
       },
     });
   } catch (error) {
-    return res.status(500).json({ success: false, error: error.message });
+    const msg = error && error.message ? String(error.message) : 'Login failed';
+    return res.status(500).json({ success: false, error: msg });
   }
 });
 
 router.get('/me', requireAuth, async (req, res) => {
-  return res.json({ success: true, data: req.admin });
+  try {
+    return res.json({ success: true, data: adminToPublicJson(req.admin) });
+  } catch (error) {
+    return res.status(500).json({ success: false, error: error.message || 'Failed to load profile' });
+  }
+});
+
+/** Tells the SPA whether this session may use /database (bootstrap super admin from .env only). */
+router.get('/database-browser-access', requireAuth, async (req, res) => {
+  const envEmail = getBootstrapSuperAdminEmail();
+  const envConfigured = Boolean(envEmail);
+  const admin = req.admin;
+  const isSuper = admin.role === 'super-admin';
+  const allowed = envConfigured && isSuper && admin.email.toLowerCase() === envEmail;
+  return res.json({
+    success: true,
+    data: { allowed, envConfigured },
+  });
 });
 
 router.post('/logout', requireAuth, async (req, res) => {

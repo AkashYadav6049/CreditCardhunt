@@ -1,7 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const { ObjectId } = require('mongodb');
-const { requireAuth } = require('../middleware/auth');
+const { requireAuth, requireRole, requireBootstrapSuperAdminEmail } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -56,7 +56,7 @@ async function assertCollectionExists(db, name, res) {
   return true;
 }
 
-router.use(requireAuth);
+router.use(requireAuth, requireRole('super-admin'), requireBootstrapSuperAdminEmail);
 
 router.get('/overview', async (req, res) => {
   try {

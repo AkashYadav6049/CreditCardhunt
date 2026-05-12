@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AlertTriangle, Bold, ChevronDown, Eye, EyeOff, Italic, Link, List, ListOrdered, Loader2, Maximize, Shield, Strikethrough, Underline, X } from 'lucide-react';
 import { banks } from '../data/creditCards';
 import {
+  API_BASE_URL,
   authAPI,
   clearStoredAdminToken,
   getStoredAdminToken,
@@ -55,11 +56,6 @@ const EXTRA_BANK_OPTIONS = [
   'Canara Bank',
   'IDFC First Bank',
 ] as const;
-const FORM_API_BASE =
-  typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname)
-    ? 'http://localhost:5000/api'
-    : '/api';
-
 export default function FormDesignPage({ onNavigate }: Readonly<Props>) {
   const [authStatus, setAuthStatus] = useState<'loading' | 'unauthenticated' | 'authenticated'>('loading');
   const [currentUser, setCurrentUser] = useState<AdminUserShape | null>(null);
@@ -210,7 +206,7 @@ export default function FormDesignPage({ onNavigate }: Readonly<Props>) {
 
     try {
       const token = getStoredAdminToken();
-      const response = await fetch(`${FORM_API_BASE}/form-design-submissions`, {
+      const response = await fetch(`${API_BASE_URL}/form-design-submissions`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

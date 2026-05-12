@@ -1,5 +1,27 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Bold, Italic, Underline, List, ListOrdered, Link, Strikethrough, Maximize } from 'lucide-react';
+import {
+  AlertTriangle,
+  Bold,
+  Eye,
+  EyeOff,
+  Italic,
+  Link,
+  List,
+  ListOrdered,
+  Loader2,
+  Maximize,
+  Shield,
+  Strikethrough,
+  Underline,
+} from 'lucide-react';
+import {
+  API_BASE_URL,
+  authAPI,
+  clearStoredAdminToken,
+  getAuthHeaders,
+  getStoredAdminToken,
+  setStoredAdminToken,
+} from '../services/api';
 
 interface NavigateProp {
   onNavigate: (page: string, filter?: string) => void;
@@ -8,15 +30,6 @@ interface NavigateProp {
 interface BlogPageProps extends NavigateProp {
   slug: string;
 }
-
-const API_BASE =
-  typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname)
-    ? 'http://localhost:5000/api'
-    : '/api';
-
-const BLOG_DESIGN_ADMIN_EMAIL = 'admin@proton3.com';
-const BLOG_DESIGN_ADMIN_PASSWORD = 'proton@123';
-const BLOG_DESIGN_AUTH_KEY = 'blog_design_admin_auth';
 
 type ListItem = { _id: string; title: string; subtitle: string; slug: string; createdAt?: string };
 type Post = ListItem & { bodyHtml: string; faqHtml: string };
@@ -38,6 +51,28 @@ export default function BlogPage({ onNavigate, slug }: Readonly<BlogPageProps>) 
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [reloadCounter, setReloadCounter] = useState(0);
+  const [isBlogAdmin, setIsBlogAdmin] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function checkAdmin() {
+      if (!getStoredAdminToken()) {
+        if (!cancelled) setIsBlogAdmin(false);
+        return;
+      }
+      const me = await authAPI.me();
+      if (cancelled) return;
+      if (me.success && me.data && (me.data.role === 'super-admin' || me.data.role === 'team-member')) {
+        setIsBlogAdmin(true);
+      } else {
+        setIsBlogAdmin(false);
+      }
+    }
+    void checkAdmin();
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadCounter]);
 
   useEffect(() => {
     let cancelled = false;
@@ -49,7 +84,7 @@ export default function BlogPage({ onNavigate, slug }: Readonly<BlogPageProps>) 
 
       if (!slug) {
         try {
-          const res = await fetch(`${API_BASE}/blog-submissions`);
+          const res = await fetch(`${API_BASE_URL}/blog-submissions`);
           const json = await res.json();
           if (cancelled) return;
           if (!res.ok || !json.success) {
@@ -69,7 +104,7 @@ export default function BlogPage({ onNavigate, slug }: Readonly<BlogPageProps>) 
 
       setList(null);
       try {
-        const res = await fetch(`${API_BASE}/blog-submissions/by-slug/${encodeURIComponent(slug)}`);
+        const res = await fetch(`${API_BASE_URL}/blog-submissions/by-slug/${encodeURIComponent(slug)}`);
         const json = await res.json();
         if (cancelled) return;
         if (!res.ok || !json.success) {
@@ -133,7 +168,11 @@ export default function BlogPage({ onNavigate, slug }: Readonly<BlogPageProps>) 
           <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900 mb-2">Blog</h1>
           <p className="text-sm text-gray-600 mb-8">Guides and articles on credit cards in India.</p>
 
-          <BlogPostForm onCreated={() => setReloadCounter((n) => n + 1)} />
+          <BlogPostForm
+            canPost={isBlogAdmin}
+            onNavigate={onNavigate}
+            onCreated={() => setReloadCounter((n) => n + 1)}
+          />
 
           {error && list.length === 0 && <p className="text-sm text-amber-700 mb-4">{error}</p>}
           {list.length === 0 ? (
@@ -223,9 +262,46 @@ export default function BlogPage({ onNavigate, slug }: Readonly<BlogPageProps>) 
   );
 }
 
-function BlogPostForm({ onCreated }: Readonly<{ onCreated?: () => void }>) {
+function BlogPostForm({
+  canPost,
+  onNavigate,
+  onCreated,
+}: Readonly<{ canPost: boolean; onNavigate: (page: string) => void; onCreated?: () => void }>) {
   const [submitStatus, setSubmitStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
   const [submitMessage, setSubmitMessage] = useState('');
+
+  if (!canPost) {
+    return (
+      <section
+        className="rounded-2xl border border-gray-200 bg-gray-50 p-5 md:p-6 shadow-sm mb-10"
+        aria-labelledby="blog-admin-only-heading"
+      >
+        <h2 id="blog-admin-only-heading" className="text-sm font-bold text-gray-900">
+          Submit a new post
+        </h2>
+        <p className="mt-2 text-sm text-gray-600">
+          Creating posts is limited to signed-in admins (same account as the Admin Panel). Public visitors can still read
+          articles below.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={() => onNavigate('admin')}
+            className="rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white shadow transition hover:bg-primary-700"
+          >
+            Admin sign in
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('blog-design')}
+            className="rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-800 transition hover:bg-gray-50"
+          >
+            Blog editor
+          </button>
+        </div>
+      </section>
+    );
+  }
 
   const getEditorHtml = (id: string) => {
     const element = document.getElementById(id);
@@ -262,12 +338,17 @@ function BlogPostForm({ onCreated }: Readonly<{ onCreated?: () => void }>) {
     };
 
     try {
-      const response = await fetch(`${API_BASE}/blog-submissions`, {
+      const response = await fetch(`${API_BASE_URL}/blog-submissions`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify(payload),
       });
       const result = await response.json();
+
+      if (response.status === 401) {
+        clearStoredAdminToken();
+        throw new Error('Session expired. Sign in again from Admin Panel.');
+      }
 
       if (!response.ok || !result.success) {
         throw new Error(result.error || 'Failed to save blog post');
@@ -345,35 +426,87 @@ function BlogPostForm({ onCreated }: Readonly<{ onCreated?: () => void }>) {
   );
 }
 
+interface BlogAdminUserShape {
+  name: string;
+  email: string;
+  role: 'super-admin' | 'team-member';
+}
+
 export function BlogDesignPage({ onNavigate }: Readonly<NavigateProp>) {
   const [authStatus, setAuthStatus] = useState<'loading' | 'unauthenticated' | 'authenticated'>('loading');
+  const [currentUser, setCurrentUser] = useState<BlogAdminUserShape | null>(null);
   const [loginError, setLoginError] = useState('');
   const [loginForm, setLoginForm] = useState({ email: '', password: '' });
+  const [loginSubmitting, setLoginSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
   const [submitMessage, setSubmitMessage] = useState('');
 
   useEffect(() => {
-    const hasLocalAuth = globalThis.localStorage.getItem(BLOG_DESIGN_AUTH_KEY) === 'true';
-    setAuthStatus(hasLocalAuth ? 'authenticated' : 'unauthenticated');
+    const bootstrap = async () => {
+      const token = getStoredAdminToken();
+      if (!token) {
+        setAuthStatus('unauthenticated');
+        return;
+      }
+      try {
+        const me = await authAPI.me();
+        if (me.success && me.data && (me.data.role === 'super-admin' || me.data.role === 'team-member')) {
+          setCurrentUser({ name: me.data.name, email: me.data.email, role: me.data.role });
+          setAuthStatus('authenticated');
+        } else {
+          clearStoredAdminToken();
+          setAuthStatus('unauthenticated');
+        }
+      } catch {
+        clearStoredAdminToken();
+        setAuthStatus('unauthenticated');
+      }
+    };
+    void bootstrap();
   }, []);
 
-  const handleLogin = (event: React.FormEvent) => {
+  const handleLogin = async (event: React.FormEvent) => {
     event.preventDefault();
     setLoginError('');
-    const email = loginForm.email.trim();
-    const password = loginForm.password;
-
-    if (email !== BLOG_DESIGN_ADMIN_EMAIL || password !== BLOG_DESIGN_ADMIN_PASSWORD) {
-      setLoginError('Only admin@proton3.com can access this page.');
-      return;
+    setLoginSubmitting(true);
+    try {
+      const res = await authAPI.login(loginForm.email.trim(), loginForm.password);
+      if ('networkFailure' in res && res.networkFailure) {
+        setLoginError(res.error || 'Cannot reach server');
+        return;
+      }
+      if (!res.success || !res.data) {
+        setLoginError(res.error || 'Login failed');
+        return;
+      }
+      if (res.data.user.role !== 'super-admin' && res.data.user.role !== 'team-member') {
+        setLoginError('This account is not an admin.');
+        return;
+      }
+      setStoredAdminToken(res.data.token);
+      setCurrentUser({
+        name: res.data.user.name,
+        email: res.data.user.email,
+        role: res.data.user.role,
+      });
+      setAuthStatus('authenticated');
+      setLoginForm({ email: '', password: '' });
+    } catch (e) {
+      setLoginError(e instanceof Error ? e.message : 'Unable to log in');
+    } finally {
+      setLoginSubmitting(false);
     }
-
-    globalThis.localStorage.setItem(BLOG_DESIGN_AUTH_KEY, 'true');
-    setAuthStatus('authenticated');
   };
 
-  const handleLogout = () => {
-    globalThis.localStorage.removeItem(BLOG_DESIGN_AUTH_KEY);
+  const handleLogout = async () => {
+    try {
+      await authAPI.logout();
+    } catch {
+      // ignore
+    }
+    clearStoredAdminToken();
+    setCurrentUser(null);
     setAuthStatus('unauthenticated');
   };
 
@@ -400,12 +533,19 @@ export function BlogDesignPage({ onNavigate }: Readonly<NavigateProp>) {
     };
 
     try {
-      const response = await fetch(`${API_BASE}/blog-submissions`, {
+      const response = await fetch(`${API_BASE_URL}/blog-submissions`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify(payload),
       });
       const result = await response.json();
+
+      if (response.status === 401) {
+        clearStoredAdminToken();
+        setCurrentUser(null);
+        setAuthStatus('unauthenticated');
+        throw new Error('Session expired. Please sign in again.');
+      }
 
       if (!response.ok || !result.success) {
         throw new Error(result.error || 'Failed to save blog post');
@@ -423,7 +563,8 @@ export function BlogDesignPage({ onNavigate }: Readonly<NavigateProp>) {
 
   if (authStatus === 'loading') {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-16 text-center">
+      <div className="max-w-4xl mx-auto px-4 py-20 text-center">
+        <Loader2 className="mx-auto mb-4 h-10 w-10 animate-spin text-primary-600" />
         <p className="text-sm text-gray-600">Checking admin session...</p>
       </div>
     );
@@ -431,9 +572,9 @@ export function BlogDesignPage({ onNavigate }: Readonly<NavigateProp>) {
 
   if (authStatus === 'unauthenticated') {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-16">
-        <div className="rounded-2xl border border-gray-200 bg-white p-6 md:p-8 shadow-sm">
-          <div className="mb-4">
+      <div className="flex min-h-[70vh] items-center justify-center px-4 py-12">
+        <div className="w-full max-w-md rounded-3xl border border-gray-100 bg-white p-8 shadow-xl">
+          <div className="mb-5 flex items-center justify-between">
             <button
               type="button"
               onClick={() => onNavigate('admin')}
@@ -441,44 +582,71 @@ export function BlogDesignPage({ onNavigate }: Readonly<NavigateProp>) {
             >
               ← Back to Admin
             </button>
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-50">
+              <Shield className="h-6 w-6 text-primary-600" />
+            </div>
           </div>
 
-          <h1 className="text-xl font-extrabold text-gray-900 mb-2">Blog Editor — Sign In</h1>
-          <p className="text-sm text-gray-600 mb-6">
-            Only admins can access the blog form. Use <span className="font-semibold">admin@proton3.com / proton@123</span>.
+          <h1 className="mb-2 text-2xl font-extrabold text-gray-900">Blog Editor — Admin Sign In</h1>
+          <p className="mb-6 text-sm text-gray-500">
+            Same credentials as the Admin Panel (super admin or team member). Public blog reading stays open; only
+            creating posts requires this sign-in.
           </p>
 
           {loginError && (
-            <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{loginError}</div>
+            <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" />
+              <span>{loginError}</span>
+            </div>
           )}
 
           <form onSubmit={handleLogin} className="space-y-4">
-            <label className="block">
-              <span className="mb-1 block text-sm font-medium text-gray-700">Email / Id</span>
+            <div>
+              <label htmlFor="blog-design-login-email" className="mb-1 block text-sm font-medium text-gray-700">
+                Email
+              </label>
               <input
+                id="blog-design-login-email"
+                type="email"
                 value={loginForm.email}
                 onChange={(e) => setLoginForm((prev) => ({ ...prev, email: e.target.value }))}
-                placeholder="admin@proton3.com"
-                className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm text-gray-800 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+                placeholder="admin@creditcardhunt.in"
+                autoComplete="email"
+                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
               />
-            </label>
+            </div>
 
-            <label className="block">
-              <span className="mb-1 block text-sm font-medium text-gray-700">Password</span>
-              <input
-                value={loginForm.password}
-                onChange={(e) => setLoginForm((prev) => ({ ...prev, password: e.target.value }))}
-                placeholder="proton@123"
-                type="password"
-                className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm text-gray-800 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
-              />
-            </label>
+            <div>
+              <label htmlFor="blog-design-login-password" className="mb-1 block text-sm font-medium text-gray-700">
+                Password
+              </label>
+              <div className="relative">
+                <input
+                  id="blog-design-login-password"
+                  type={showPassword ? 'text' : 'password'}
+                  value={loginForm.password}
+                  onChange={(e) => setLoginForm((prev) => ({ ...prev, password: e.target.value }))}
+                  placeholder="Enter password"
+                  autoComplete="current-password"
+                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 pr-12 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  aria-label="Toggle password visibility"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
 
             <button
               type="submit"
-              className="w-full rounded-xl bg-gradient-to-r from-primary-600 to-primary-700 px-4 py-3 text-sm font-bold text-white shadow-lg transition hover:from-primary-700 hover:to-primary-800"
+              disabled={loginSubmitting}
+              className="w-full rounded-xl bg-gradient-to-r from-primary-600 to-primary-700 px-4 py-3 text-sm font-bold text-white shadow-lg transition hover:from-primary-700 hover:to-primary-800 disabled:opacity-60"
             >
-              Sign In
+              {loginSubmitting ? 'Signing in…' : 'Sign In'}
             </button>
           </form>
         </div>
@@ -505,7 +673,12 @@ export function BlogDesignPage({ onNavigate }: Readonly<NavigateProp>) {
       </div>
 
       <div className="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-sm">
-        <h1 className="text-xl font-bold text-gray-900 mb-6">Blog Post Form</h1>
+        <h1 className="text-xl font-bold text-gray-900 mb-2">Blog Post Form</h1>
+        {currentUser && (
+          <p className="mb-4 text-xs text-gray-500">
+            Signed in as <span className="font-semibold text-gray-700">{currentUser.email}</span> ({currentUser.role})
+          </p>
+        )}
         <div className="mb-6 flex justify-end">
           <button
             type="button"

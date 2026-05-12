@@ -12,16 +12,16 @@ export default function TermsPage({ onNavigate }: Props) {
     {
       id: 'acceptance',
       title: '1. Acceptance of Terms',
-      content: `By accessing and using CardSahi.in ("the Website"), you acknowledge that you have read, understood, and agree to be bound by these Terms of Service ("Terms"). If you do not agree to these Terms, please do not use the Website.
+      content: `By accessing and using CreditCardHunt.in ("the Website"), you acknowledge that you have read, understood, and agree to be bound by these Terms of Service ("Terms"). If you do not agree to these Terms, please do not use the Website.
 
-These Terms constitute a legally binding agreement between you ("User," "you," or "your") and CardSahi Technologies Pvt. Ltd. ("CardSahi," "we," "our," or "us"), a company registered under the Companies Act, 2013, with its registered office in Mumbai, Maharashtra, India.
+These Terms constitute a legally binding agreement between you ("User," "you," or "your") and CreditCardHunt Technologies Pvt. Ltd. ("CreditCardHunt," "we," "our," or "us"), a company registered under the Companies Act, 2013, with its registered office in Mumbai, Maharashtra, India.
 
 We reserve the right to update or modify these Terms at any time without prior notice. Changes will be effective immediately upon posting on this page. Your continued use of the Website after any changes constitutes your acceptance of the revised Terms. We recommend reviewing these Terms periodically.`
     },
     {
       id: 'services',
       title: '2. Description of Services',
-      content: `CardSahi.in provides the following services:
+      content: `CreditCardHunt.in provides the following services:
 
 • Credit card information directory and database covering cards issued by Indian banks and financial institutions
 • Side-by-side credit card comparison tools
@@ -31,7 +31,7 @@ We reserve the right to update or modify these Terms at any time without prior n
 • Referral links to banks and financial institutions for credit card applications
 
 Important Clarifications:
-• CardSahi.in is an information and comparison platform ONLY. We are NOT a bank, financial institution, non-banking financial company (NBFC), or credit card issuer.
+• CreditCardHunt.in is an information and comparison platform ONLY. We are NOT a bank, financial institution, non-banking financial company (NBFC), or credit card issuer.
 • We do NOT process credit card applications, make lending decisions, guarantee credit card approvals, or access your credit reports.
 • We do NOT hold, manage, or have access to your bank accounts, credit card accounts, or any financial instruments.
 • The "Apply Now" buttons on our Website redirect you to third-party bank websites where their own terms and conditions apply.`
@@ -39,7 +39,7 @@ Important Clarifications:
     {
       id: 'eligibility',
       title: '3. User Eligibility',
-      content: `To use CardSahi.in, you must:
+      content: `To use CreditCardHunt.in, you must:
 
 • Be at least 18 years of age (the legal age for entering into contracts in India)
 • Be a resident of India or accessing the Website for information about Indian credit cards
@@ -53,7 +53,7 @@ By using our Website, you represent and warrant that you meet all eligibility re
     {
       id: 'user-conduct',
       title: '4. User Conduct & Responsibilities',
-      content: `When using CardSahi.in, you agree to:
+      content: `When using CreditCardHunt.in, you agree to:
 
 • Use the Website only for lawful purposes and in compliance with all applicable Indian laws
 • Provide accurate and truthful information when submitting any forms (contact forms, newsletter subscriptions, etc.)
@@ -71,15 +71,15 @@ We reserve the right to terminate access for users who violate these conduct gui
     {
       id: 'intellectual-property',
       title: '5. Intellectual Property Rights',
-      content: `All content on CardSahi.in is protected by intellectual property laws:
+      content: `All content on CreditCardHunt.in is protected by intellectual property laws:
 
-Owned by CardSahi:
+Owned by CreditCardHunt:
 • Website design, layout, and user interface
 • Original written content including reviews, guides, articles, and analysis
 • Comparison tools, algorithms, and software
-• CardSahi brand name, logo, and associated trademarks
+• CreditCardHunt brand name, logo, and associated trademarks
 • Databases and data compilations (though individual data points may be factual)
-• Graphics, icons, and visual elements created by CardSahi
+• Graphics, icons, and visual elements created by CreditCardHunt
 
 Owned by Third Parties:
 • Bank and credit card issuer names, logos, and trademarks are the property of their respective owners
@@ -100,7 +100,7 @@ Prohibited Uses:
     {
       id: 'accuracy',
       title: '6. Accuracy of Information',
-      content: `We strive to ensure all information on CardSahi.in is accurate, up-to-date, and comprehensive. However:
+      content: `We strive to ensure all information on CreditCardHunt.in is accurate, up-to-date, and comprehensive. However:
 
 • Credit card terms, fees, benefits, and eligibility criteria are set by the respective banks and may change at any time without notice to us
 • We update our database regularly but cannot guarantee real-time accuracy for all 200+ cards listed
@@ -114,12 +114,12 @@ We recommend:
 • Checking the bank's official website for the most current information
 • Contacting the bank's customer service for any clarifications
 
-CardSahi.in shall not be held responsible for any decisions made based on information that may have become outdated between our last update and your reading of the content.`
+CreditCardHunt.in shall not be held responsible for any decisions made based on information that may have become outdated between our last update and your reading of the content.`
     },
     {
       id: 'affiliate',
       title: '7. Affiliate Relationships & Disclosures',
-      content: `CardSahi.in participates in affiliate programs with various banks and financial institutions:
+      content: `CreditCardHunt.in participates in affiliate programs with various banks and financial institutions:
 
 How Affiliate Relationships Work:
 • When you click on "Apply Now," "Check Eligibility," or similar buttons, you may be redirected to a partner bank's website
@@ -142,10 +142,10 @@ Your Protection:
     {
       id: 'third-party',
       title: '8. Third-Party Websites & Services',
-      content: `CardSahi.in contains links to third-party websites, including banks, financial institutions, and other services:
+      content: `CreditCardHunt.in contains links to third-party websites, including banks, financial institutions, and other services:
 
 • We are NOT responsible for the content, accuracy, privacy practices, or availability of third-party websites
-• When you leave CardSahi.in by clicking an external link, you are subject to the terms and privacy policies of that third-party website
+• When you leave CreditCardHunt.in by clicking an external link, you are subject to the terms and privacy policies of that third-party website
 • We do NOT endorse, guarantee, or assume liability for any products or services offered by third parties
 • Any transactions or interactions you have with third parties (including credit card applications) are solely between you and the third party
 • We recommend reading the terms of service and privacy policy of any third-party website before sharing personal or financial information
@@ -157,7 +157,7 @@ Banks and financial institutions linked from our Website are regulated by the Re
       title: '9. Limitation of Liability',
       content: `To the maximum extent permitted by Indian law:
 
-• CardSahi.in and its directors, employees, affiliates, and agents shall NOT be liable for any direct, indirect, incidental, special, consequential, or punitive damages arising from your use of the Website
+• CreditCardHunt.in and its directors, employees, affiliates, and agents shall NOT be liable for any direct, indirect, incidental, special, consequential, or punitive damages arising from your use of the Website
 • We are NOT liable for any loss or damage resulting from credit card applications, approvals, rejections, or usage decisions made based on information on our Website
 • We are NOT liable for any errors, omissions, or inaccuracies in the credit card information displayed on our Website
 • We are NOT liable for any interruptions, delays, or failures in the Website's operation
@@ -171,7 +171,7 @@ Nothing in these Terms limits liability for fraud, willful misconduct, or any li
     {
       id: 'indemnification',
       title: '10. Indemnification',
-      content: `You agree to indemnify, defend, and hold harmless CardSahi Technologies Pvt. Ltd., its directors, officers, employees, affiliates, agents, licensors, and suppliers from and against any and all claims, liabilities, damages, judgments, costs, and expenses (including reasonable attorney fees) arising from:
+      content: `You agree to indemnify, defend, and hold harmless CreditCardHunt Technologies Pvt. Ltd., its directors, officers, employees, affiliates, agents, licensors, and suppliers from and against any and all claims, liabilities, damages, judgments, costs, and expenses (including reasonable attorney fees) arising from:
 
 • Your use of the Website or any services provided through the Website
 • Your violation of these Terms of Service
@@ -197,7 +197,7 @@ We specifically disclaim all warranties including but not limited to:
 
 The credit card information on our Website is for informational purposes only and should not be construed as financial advice. We recommend consulting with a qualified financial advisor before making significant financial decisions.
 
-No advice or information obtained from CardSahi.in shall create any warranty not expressly stated in these Terms.`
+No advice or information obtained from CreditCardHunt.in shall create any warranty not expressly stated in these Terms.`
     },
     {
       id: 'termination',
@@ -220,7 +220,7 @@ Upon termination:
       content: `These Terms shall be governed by and construed in accordance with the laws of India, without regard to conflict of law principles.
 
 Dispute Resolution Process:
-1. Informal Resolution: If you have a dispute with us, please first contact us at legal@cardsahi.in. We will attempt to resolve the dispute informally within 30 days.
+1. Informal Resolution: If you have a dispute with us, please first contact us at legal@creditcardhunt.in. We will attempt to resolve the dispute informally within 30 days.
 
 2. Mediation: If informal resolution fails, both parties agree to attempt mediation through a mutually agreed-upon mediator in Mumbai, Maharashtra.
 
@@ -235,7 +235,7 @@ Class Action Waiver: You agree that any dispute resolution proceedings will be c
       title: '14. Miscellaneous Provisions',
       content: `Severability: If any provision of these Terms is found to be invalid or unenforceable by a court of competent jurisdiction, the remaining provisions will continue in full force and effect.
 
-Entire Agreement: These Terms, together with our Privacy Policy and Disclaimer, constitute the entire agreement between you and CardSahi regarding the use of the Website.
+Entire Agreement: These Terms, together with our Privacy Policy and Disclaimer, constitute the entire agreement between you and CreditCardHunt regarding the use of the Website.
 
 Waiver: Our failure to enforce any right or provision of these Terms shall not be deemed a waiver of that right or provision.
 
@@ -243,7 +243,7 @@ Assignment: You may not assign or transfer your rights under these Terms without
 
 Force Majeure: We shall not be liable for any failure or delay in performing our obligations due to circumstances beyond our reasonable control, including natural disasters, pandemics, government actions, internet disruptions, or power failures.
 
-Notices: Any notices to CardSahi should be sent to legal@cardsahi.in. We may provide notices to you through the Website, email, or any other contact information you have provided.
+Notices: Any notices to CreditCardHunt should be sent to legal@creditcardhunt.in. We may provide notices to you through the Website, email, or any other contact information you have provided.
 
 Language: These Terms are drafted in English. In case of any conflict between English and any translated version, the English version shall prevail.`
     },
@@ -252,9 +252,9 @@ Language: These Terms are drafted in English. In case of any conflict between En
       title: '15. Contact Information',
       content: `For questions about these Terms of Service, please contact us:
 
-CardSahi Technologies Pvt. Ltd.
-Email: legal@cardsahi.in
-General Inquiries: hello@cardsahi.in
+CreditCardHunt Technologies Pvt. Ltd.
+Email: legal@creditcardhunt.in
+General Inquiries: hello@creditcardhunt.in
 
 Registered Address:
 Level 5, One BKC Centre Point
@@ -298,9 +298,9 @@ India`
 
         <div className="bg-indigo-50 border border-indigo-100 rounded-xl p-5 text-sm text-gray-700 leading-relaxed">
           <p>
-            Please read these Terms of Service carefully before using <strong>CardSahi.in</strong>. By accessing or using our website, 
+            Please read these Terms of Service carefully before using <strong>CreditCardHunt.in</strong>. By accessing or using our website, 
             you agree to be bound by these Terms. These Terms govern your use of our credit card comparison and information platform. 
-            If you have any questions, contact us at <strong>legal@cardsahi.in</strong>.
+            If you have any questions, contact us at <strong>legal@creditcardhunt.in</strong>.
           </p>
         </div>
       </header>
@@ -342,9 +342,9 @@ India`
         __html: JSON.stringify({
           "@context": "https://schema.org",
           "@type": "WebPage",
-          "name": "Terms of Service - CardSahi.in",
-          "description": "Terms of Service for CardSahi.in - India's #1 Credit Card Directory. Read our terms governing the use of our credit card comparison platform.",
-          "url": "https://cardsahi.in/terms",
+          "name": "Terms of Service - CreditCardHunt.in",
+          "description": "Terms of Service for CreditCardHunt.in - India's #1 Credit Card Directory. Read our terms governing the use of our credit card comparison platform.",
+          "url": "https://creditcardhunt.in/terms",
           "dateModified": `${currentYear}-01-15`,
           "inLanguage": "en-IN"
         })

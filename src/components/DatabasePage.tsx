@@ -17,8 +17,10 @@ import {
   X,
 } from 'lucide-react';
 import {
+  API_BASE_URL,
   authAPI,
   clearStoredAdminToken,
+  explainNetworkError,
   getStoredAdminToken,
   setStoredAdminToken,
 } from '../services/api';
@@ -26,11 +28,6 @@ import {
 interface Props {
   onNavigate: (page: string, filter?: string) => void;
 }
-
-const API_BASE =
-  typeof globalThis.window !== 'undefined' && ['localhost', '127.0.0.1'].includes(globalThis.window.location.hostname)
-    ? 'http://localhost:5000/api'
-    : '/api';
 
 interface CollectionInfo {
   name: string;
@@ -67,7 +64,7 @@ function authHeaders(): HeadersInit {
 }
 
 async function fetchOverview(): Promise<OverviewData> {
-  const res = await fetch(`${API_BASE}/database/overview`, { headers: authHeaders() });
+  const res = await fetch(`${API_BASE_URL}/database/overview`, { headers: authHeaders() });
   const json = await res.json();
   if (!res.ok || !json.success) throw new Error(json.error || 'Failed to load database overview');
   return json.data;
@@ -76,7 +73,7 @@ async function fetchOverview(): Promise<OverviewData> {
 async function fetchCollection(name: string, page: number, limit: number, search: string): Promise<DocsResponse> {
   const params = new URLSearchParams({ page: String(page), limit: String(limit) });
   if (search) params.set('search', search);
-  const res = await fetch(`${API_BASE}/database/collection/${encodeURIComponent(name)}?${params.toString()}`, {
+  const res = await fetch(`${API_BASE_URL}/database/collection/${encodeURIComponent(name)}?${params.toString()}`, {
     headers: authHeaders(),
   });
   const json = await res.json();
@@ -85,7 +82,7 @@ async function fetchCollection(name: string, page: number, limit: number, search
 }
 
 async function fetchDocument(name: string, id: string): Promise<Record<string, unknown>> {
-  const res = await fetch(`${API_BASE}/database/collection/${encodeURIComponent(name)}/${encodeURIComponent(id)}`, {
+  const res = await fetch(`${API_BASE_URL}/database/collection/${encodeURIComponent(name)}/${encodeURIComponent(id)}`, {
     headers: authHeaders(),
   });
   const json = await res.json();
@@ -94,7 +91,7 @@ async function fetchDocument(name: string, id: string): Promise<Record<string, u
 }
 
 async function createDocument(name: string, payload: Record<string, unknown>): Promise<Record<string, unknown>> {
-  const res = await fetch(`${API_BASE}/database/collection/${encodeURIComponent(name)}`, {
+  const res = await fetch(`${API_BASE_URL}/database/collection/${encodeURIComponent(name)}`, {
     method: 'POST',
     headers: authHeaders(),
     body: JSON.stringify(payload),
@@ -105,7 +102,7 @@ async function createDocument(name: string, payload: Record<string, unknown>): P
 }
 
 async function updateDocument(name: string, id: string, payload: Record<string, unknown>): Promise<Record<string, unknown>> {
-  const res = await fetch(`${API_BASE}/database/collection/${encodeURIComponent(name)}/${encodeURIComponent(id)}`, {
+  const res = await fetch(`${API_BASE_URL}/database/collection/${encodeURIComponent(name)}/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     headers: authHeaders(),
     body: JSON.stringify(payload),
@@ -116,7 +113,7 @@ async function updateDocument(name: string, id: string, payload: Record<string, 
 }
 
 async function deleteDocument(name: string, id: string): Promise<void> {
-  const res = await fetch(`${API_BASE}/database/collection/${encodeURIComponent(name)}/${encodeURIComponent(id)}`, {
+  const res = await fetch(`${API_BASE_URL}/database/collection/${encodeURIComponent(name)}/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     headers: authHeaders(),
   });
@@ -172,11 +169,15 @@ function pickColumns(collection: string, docs: Array<Record<string, unknown>>) {
 }
 
 export default function DatabasePage({ onNavigate }: Readonly<Props>) {
-  const [authStatus, setAuthStatus] = useState<'loading' | 'unauthenticated' | 'authenticated'>('loading');
+  const [authStatus, setAuthStatus] = useState<'loading' | 'unauthenticated' | 'forbidden' | 'authenticated'>(
+    'loading'
+  );
   const [currentUser, setCurrentUser] = useState<AdminUserShape | null>(null);
   const [loginForm, setLoginForm] = useState({ email: '', password: '' });
   const [loginError, setLoginError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [forbiddenMeta, setForbiddenMeta] = useState<{ envConfigured: boolean } | null>(null);
+  const [apiHint, setApiHint] = useState('');
 
   const [overview, setOverview] = useState<OverviewData | null>(null);
   const [overviewError, setOverviewError] = useState('');
@@ -214,9 +215,35 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
       try {
         const me = await authAPI.me();
         if (cancelled) return;
+        if ('networkFailure' in me && me.networkFailure) {
+          setApiHint(me.error || '');
+          setAuthStatus('unauthenticated');
+          return;
+        }
         if (me.success && me.data) {
-          setCurrentUser({ name: me.data.name, email: me.data.email, role: me.data.role });
-          setAuthStatus('authenticated');
+          const user = { name: me.data.name, email: me.data.email, role: me.data.role };
+          const acc = await authAPI.databaseBrowserAccess();
+          if (cancelled) return;
+          if ('networkFailure' in acc && acc.networkFailure) {
+            setApiHint(acc.error || '');
+            setAuthStatus('unauthenticated');
+            return;
+          }
+          setCurrentUser(user);
+          if (acc.success && acc.data?.allowed) {
+            setForbiddenMeta(null);
+            setApiHint('');
+            setAuthStatus('authenticated');
+          } else if (acc.success) {
+            setForbiddenMeta({ envConfigured: acc.data.envConfigured });
+            setApiHint('');
+            setAuthStatus('forbidden');
+          } else {
+            clearStoredAdminToken();
+            setCurrentUser(null);
+            setForbiddenMeta(null);
+            setAuthStatus('unauthenticated');
+          }
         } else {
           clearStoredAdminToken();
           setAuthStatus('unauthenticated');
@@ -241,6 +268,8 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
     clearStoredAdminToken();
     setCurrentUser(null);
     setAuthStatus('unauthenticated');
+    setForbiddenMeta(null);
+    setApiHint('');
     setLoginError('');
     setLoginForm({ email: '', password: '' });
   };
@@ -252,7 +281,7 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
       const data = await fetchOverview();
       setOverview(data);
     } catch (e) {
-      setOverviewError(e instanceof Error ? e.message : 'Failed to load database overview');
+      setOverviewError(explainNetworkError(e));
     } finally {
       setOverviewLoading(false);
     }
@@ -272,7 +301,7 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
       const data = await fetchCollection(selectedCollection, page, 25, search);
       setDocsData(data);
     } catch (e) {
-      setDocsError(e instanceof Error ? e.message : 'Failed to load collection');
+      setDocsError(explainNetworkError(e));
       setDocsData(null);
     } finally {
       setDocsLoading(false);
@@ -288,16 +317,45 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
     setLoginError('');
     try {
       const res = await authAPI.login(loginForm.email.trim(), loginForm.password);
+      if ('networkFailure' in res && res.networkFailure) {
+        setLoginError(res.error || '');
+        setApiHint(res.error || '');
+        return;
+      }
       if (!res.success || !res.data) {
         setLoginError(res.error || 'Login failed');
         return;
       }
       setStoredAdminToken(res.data.token);
-      setCurrentUser({ name: res.data.user.name, email: res.data.user.email, role: res.data.user.role });
-      setAuthStatus('authenticated');
+      const user = { name: res.data.user.name, email: res.data.user.email, role: res.data.user.role };
+      setCurrentUser(user);
+      const acc = await authAPI.databaseBrowserAccess();
+      if ('networkFailure' in acc && acc.networkFailure) {
+        clearStoredAdminToken();
+        setCurrentUser(null);
+        setLoginError(acc.error || '');
+        setApiHint(acc.error || '');
+        setAuthStatus('unauthenticated');
+        return;
+      }
+      if (acc.success && acc.data?.allowed) {
+        setForbiddenMeta(null);
+        setApiHint('');
+        setAuthStatus('authenticated');
+      } else if (acc.success) {
+        setForbiddenMeta({ envConfigured: acc.data.envConfigured });
+        setApiHint('');
+        setAuthStatus('forbidden');
+      } else {
+        setForbiddenMeta({ envConfigured: true });
+        setApiHint('');
+        setAuthStatus('forbidden');
+      }
       setLoginForm({ email: '', password: '' });
     } catch (e) {
-      setLoginError(e instanceof Error ? e.message : 'Unable to log in');
+      const msg = explainNetworkError(e);
+      setLoginError(msg);
+      setApiHint(msg);
     }
   };
 
@@ -310,6 +368,8 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
     clearStoredAdminToken();
     setCurrentUser(null);
     setAuthStatus('unauthenticated');
+    setForbiddenMeta(null);
+    setApiHint('');
     setOverview(null);
     setSelectedCollection('');
     setDocsData(null);
@@ -471,6 +531,64 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
     );
   }
 
+  if (authStatus === 'forbidden') {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center px-4 py-12">
+        <div className="w-full max-w-md rounded-3xl border border-amber-200 bg-amber-50/80 p-8 shadow-xl">
+          <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100">
+            <Shield className="h-7 w-7 text-amber-800" />
+          </div>
+          <h1 className="mb-2 text-2xl font-extrabold text-gray-900">Database access denied</h1>
+          {forbiddenMeta && !forbiddenMeta.envConfigured ? (
+            <p className="mb-4 text-sm text-gray-700">
+              The server must define <code className="rounded bg-white/80 px-1.5 py-0.5 text-xs">SUPER_ADMIN_EMAIL</code>{' '}
+              in <code className="rounded bg-white/80 px-1.5 py-0.5 text-xs">server/.env</code> before the database
+              browser can be used.
+            </p>
+          ) : (
+            <p className="mb-4 text-sm text-gray-700">
+              Only the bootstrap account whose email matches{' '}
+              <code className="rounded bg-white/80 px-1.5 py-0.5 text-xs">SUPER_ADMIN_EMAIL</code> in{' '}
+              <code className="rounded bg-white/80 px-1.5 py-0.5 text-xs">server/.env</code> may open this page. Use that
+              email and the password stored for that user (created with{' '}
+              <code className="rounded bg-white/80 px-1.5 py-0.5 text-xs">SUPER_ADMIN_PASSWORD</code> on first server
+              start). Other admins and team members cannot access raw collections here.
+            </p>
+          )}
+          {currentUser && (
+            <p className="mb-6 rounded-xl border border-amber-200 bg-white/80 px-4 py-3 text-xs text-gray-600">
+              Signed in as <span className="font-semibold text-gray-900">{currentUser.email}</span> ({currentUser.role}
+              ).
+            </p>
+          )}
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <button
+              type="button"
+              onClick={() => onNavigate('admin')}
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-3 text-sm font-bold text-white shadow transition hover:bg-primary-700"
+            >
+              Open admin panel
+            </button>
+            <button
+              type="button"
+              onClick={handleResetSession}
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm font-medium text-gray-800 transition hover:bg-gray-50"
+            >
+              Sign out
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('home')}
+            className="mt-5 inline-flex items-center gap-2 text-sm text-gray-600 hover:text-gray-800"
+          >
+            <ArrowLeft className="h-4 w-4" /> Back to site
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (authStatus === 'unauthenticated') {
     return (
       <div className="flex min-h-[70vh] items-center justify-center px-4 py-12">
@@ -478,10 +596,26 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
           <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-50">
             <Shield className="h-7 w-7 text-primary-600" />
           </div>
-          <h1 className="mb-2 text-2xl font-extrabold text-gray-900">Database — Admin Sign In</h1>
-          <p className="mb-6 text-sm text-gray-500">
-            This page is restricted to admins. Sign in with your CreditCardHunt admin credentials.
+          <h1 className="mb-2 text-2xl font-extrabold text-gray-900">Database — Super Admin Sign In</h1>
+          <p className="mb-3 text-sm text-gray-600">
+            Sign in with the email and password that match{' '}
+            <code className="rounded bg-gray-100 px-1.5 py-0.5 text-xs">SUPER_ADMIN_EMAIL</code> and{' '}
+            <code className="rounded bg-gray-100 px-1.5 py-0.5 text-xs">SUPER_ADMIN_PASSWORD</code> in{' '}
+            <code className="rounded bg-gray-100 px-1.5 py-0.5 text-xs">server/.env</code>. No other admin account can
+            open this page, even if it is a super admin in the panel.
           </p>
+          <p className="mb-6 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-500">
+            Keep <code className="text-gray-700">.env</code> secret: anyone with this email and password can browse and
+            edit MongoDB data here. Start the server once with MongoDB connected so it can create this user from your
+            env values if needed.
+          </p>
+
+          {apiHint && (
+            <div className="mb-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+              <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" />
+              <span>{apiHint}</span>
+            </div>
+          )}
 
           {loginError && (
             <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">

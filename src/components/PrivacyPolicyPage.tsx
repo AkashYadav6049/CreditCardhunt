@@ -142,19 +142,19 @@ Please note that disabling certain cookies may affect website functionality.`
 • **Right to Nominate:** You can nominate another person to exercise your data rights in case of your death or incapacity.
 
 **How to Exercise Your Rights:**
-Send an email to privacy@cardsahi.in with the subject line "Data Rights Request" and specify which right you wish to exercise. We will respond within 30 days.
+Send an email to privacy@creditcardhunt.in with the subject line "Data Rights Request" and specify which right you wish to exercise. We will respond within 30 days.
 
 **Grievance Officer:**
-Name: Data Protection Officer, CardSahi.in
-Email: grievance@cardsahi.in
+Name: Data Protection Officer, CreditCardHunt.in
+Email: grievance@creditcardhunt.in
 Response Time: Within 30 days of receiving your complaint`
     },
     {
       id: 'children',
       title: '7. Children\'s Privacy',
-      content: `CardSahi.in is not intended for individuals under the age of 18. We do not knowingly collect personal data from children under 18 years of age.
+      content: `CreditCardHunt.in is not intended for individuals under the age of 18. We do not knowingly collect personal data from children under 18 years of age.
 
-If you are a parent or guardian and believe your child has provided us with personal information, please contact us at privacy@cardsahi.in. We will take steps to delete such information from our systems within 72 hours of verification.
+If you are a parent or guardian and believe your child has provided us with personal information, please contact us at privacy@creditcardhunt.in. We will take steps to delete such information from our systems within 72 hours of verification.
 
 In accordance with the DPDP Act, 2023, we do not process personal data of children without verifiable consent from a parent or legal guardian.`
     },
@@ -166,7 +166,7 @@ In accordance with the DPDP Act, 2023, we do not process personal data of childr
 • Payment network websites (Visa, Mastercard, RuPay, etc.)
 • Financial news and educational resources
 
-**Important:** When you click on these links, you leave CardSahi.in and are subject to the privacy policies and terms of those third-party websites. We have no control over and assume no responsibility for the content, privacy policies, or practices of any third-party sites.
+**Important:** When you click on these links, you leave CreditCardHunt.in and are subject to the privacy policies and terms of those third-party websites. We have no control over and assume no responsibility for the content, privacy policies, or practices of any third-party sites.
 
 We strongly recommend reading the privacy policy of every website you visit, especially banking and financial service websites where you may share sensitive financial information.`
     },
@@ -187,7 +187,7 @@ After the retention period, data is permanently deleted or anonymized so it can 
     {
       id: 'international-users',
       title: '10. International Users',
-      content: `CardSahi.in is operated from India and is primarily intended for Indian residents. Our credit card information, reviews, and recommendations are specific to cards issued by Indian banks and financial institutions.
+      content: `CreditCardHunt.in is operated from India and is primarily intended for Indian residents. Our credit card information, reviews, and recommendations are specific to cards issued by Indian banks and financial institutions.
 
 If you access our website from outside India:
 • Your data may be transferred to and processed in India
@@ -205,7 +205,7 @@ We do not specifically target users in the European Union, United Kingdom, or ot
 • **Material Changes:** We will post a prominent notice on our website and, if you have subscribed to our newsletter, send an email notification at least 30 days before the changes take effect.
 • **Minor Changes:** Updated policy will be posted on this page with a revised "Last Updated" date.
 
-We encourage you to review this Privacy Policy periodically to stay informed about how we are protecting your data. Your continued use of CardSahi.in after changes are posted constitutes your acceptance of the modified policy.`
+We encourage you to review this Privacy Policy periodically to stay informed about how we are protecting your data. Your continued use of CreditCardHunt.in after changes are posted constitutes your acceptance of the modified policy.`
     },
     {
       id: 'contact-privacy',
@@ -213,15 +213,15 @@ We encourage you to review this Privacy Policy periodically to stay informed abo
       content: `If you have any questions, concerns, or complaints about this Privacy Policy or our data practices, you can reach us at:
 
 **Data Protection Officer:**
-CardSahi Technologies Pvt. Ltd.
-Email: privacy@cardsahi.in
+CreditCardHunt Technologies Pvt. Ltd.
+Email: privacy@creditcardhunt.in
 
 **Grievance Officer (as per IT Act, 2000):**
-Email: grievance@cardsahi.in
+Email: grievance@creditcardhunt.in
 Response Time: Within 30 days
 
 **Registered Address:**
-CardSahi Technologies Pvt. Ltd.
+CreditCardHunt Technologies Pvt. Ltd.
 Level 5, One BKC Centre Point
 Bandra Kurla Complex
 Mumbai, Maharashtra 400051, India
@@ -264,9 +264,9 @@ If you are not satisfied with our response, you may file a complaint with the Da
 
         <div className="bg-primary-50 border border-primary-100 rounded-xl p-5 text-sm text-gray-700 leading-relaxed">
           <p>
-            At <strong>CardSahi.in</strong> ("we," "our," or "us"), operated by CardSahi Technologies Pvt. Ltd., we take your privacy 
+            At <strong>CreditCardHunt.in</strong> ("we," "our," or "us"), operated by CreditCardHunt Technologies Pvt. Ltd., we take your privacy 
             seriously. This Privacy Policy explains how we collect, use, store, share, and protect your personal information when you 
-            use our website <strong>cardsahi.in</strong> and related services. This policy is designed to comply with the 
+            use our website <strong>creditcardhunt.in</strong> and related services. This policy is designed to comply with the 
             <strong> Information Technology Act, 2000</strong>, the <strong>Information Technology (Reasonable Security Practices and 
             Procedures and Sensitive Personal Data or Information) Rules, 2011</strong>, and the <strong>Digital Personal Data Protection 
             Act, 2023 (DPDP Act)</strong>.
@@ -318,9 +318,9 @@ If you are not satisfied with our response, you may file a complaint with the Da
         __html: JSON.stringify({
           "@context": "https://schema.org",
           "@type": "WebPage",
-          "name": "Privacy Policy - CardSahi.in",
-          "description": "CardSahi.in Privacy Policy - Learn how we collect, use, and protect your personal information in compliance with Indian data protection laws.",
-          "url": "https://cardsahi.in/privacy-policy",
+          "name": "Privacy Policy - CreditCardHunt.in",
+          "description": "CreditCardHunt.in Privacy Policy - Learn how we collect, use, and protect your personal information in compliance with Indian data protection laws.",
+          "url": "https://creditcardhunt.in/privacy-policy",
           "dateModified": `${currentYear}-01-15`,
           "inLanguage": "en-IN"
         })

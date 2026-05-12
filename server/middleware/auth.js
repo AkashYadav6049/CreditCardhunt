@@ -59,8 +59,35 @@ function signAdminToken(admin) {
   );
 }
 
+/** Email of the bootstrap super admin from server/.env (trimmed, lowercased). */
+function getBootstrapSuperAdminEmail() {
+  return (process.env.SUPER_ADMIN_EMAIL || '').trim().toLowerCase();
+}
+
+/**
+ * After requireAuth + requireRole('super-admin'): only the bootstrap account from SUPER_ADMIN_EMAIL may use DB routes.
+ */
+function requireBootstrapSuperAdminEmail(req, res, next) {
+  const envEmail = getBootstrapSuperAdminEmail();
+  if (!envEmail) {
+    return res.status(503).json({
+      success: false,
+      error: 'Database browser is disabled: set SUPER_ADMIN_EMAIL in server/.env.',
+    });
+  }
+  if (!req.admin || req.admin.email.toLowerCase() !== envEmail) {
+    return res.status(403).json({
+      success: false,
+      error: 'Database browser is only available when signed in as SUPER_ADMIN_EMAIL from server/.env.',
+    });
+  }
+  next();
+}
+
 module.exports = {
   requireAuth,
   requireRole,
+  requireBootstrapSuperAdminEmail,
+  getBootstrapSuperAdminEmail,
   signAdminToken,
 };

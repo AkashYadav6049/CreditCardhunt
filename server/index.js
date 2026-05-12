@@ -1,4 +1,6 @@
 const express = require('express');
+/** Route async rejections → Express error middleware (Express 4 does not do this by default). */
+require('express-async-errors');
 const cors = require('cors');
 const dotenv = require('dotenv');
 const mongoose = require('mongoose');
@@ -16,6 +18,7 @@ const whatsappSubscribersRoutes = require('./routes/whatsappSubscribers');
 const databaseRoutes = require('./routes/database');
 const campaignPopupRoutes = require('./routes/campaignPopup');
 const AdminUser = require('./models/AdminUser');
+const { syncSuperAdminFromEnv } = require('./lib/syncSuperAdminFromEnv');
 const mongoConnectOptions = require('./mongoConnectOptions');
 
 dotenv.config({ path: path.join(__dirname, '.env') });
@@ -34,6 +37,34 @@ const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
   .split(',')
   .map((origin) => origin.trim())
   .filter(Boolean);
+
+const isProduction = process.env.NODE_ENV === 'production';
+/** When ALLOWED_ORIGINS is set, still allow these in non-production so Vite dev is not blocked. */
+const LOCAL_DEV_ORIGINS = new Set([
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:4173',
+  'http://127.0.0.1:4173',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+]);
+
+function corsOriginResolver(origin, callback) {
+  if (allowedOrigins.length === 0) {
+    return callback(null, true);
+  }
+  if (!origin) {
+    return callback(null, true);
+  }
+  if (allowedOrigins.includes(origin)) {
+    return callback(null, true);
+  }
+  if (!isProduction && LOCAL_DEV_ORIGINS.has(origin)) {
+    return callback(null, true);
+  }
+  console.warn(`CORS: blocked origin ${origin}`);
+  return callback(null, false);
+}
 
 async function ensureBootstrapSuperAdmin() {
   const existingSuperAdmin = await AdminUser.findOne({ role: 'super-admin', active: true });
@@ -65,11 +96,39 @@ async function ensureBootstrapSuperAdmin() {
 
 app.use(
   cors({
-    origin: allowedOrigins.length > 0 ? allowedOrigins : true,
+    origin: allowedOrigins.length > 0 ? corsOriginResolver : true,
     credentials: true,
   })
 );
 app.use(express.json());
+
+app.get('/api/health', (req, res) => {
+  const ready = mongoose.connection.readyState === 1;
+  res.status(ready ? 200 : 503).json({
+    status: ready ? 'OK' : 'DEGRADED',
+    mongo: ready ? 'connected' : 'disconnected',
+    message: ready
+      ? 'CreditCardHunt API is running'
+      : 'MongoDB not connected — check MONGODB_URI in server/.env (network, Atlas IP allow list, credentials).',
+  });
+});
+
+/** Block API routes until MongoDB is ready (always return JSON, never an empty body). */
+app.use((req, res, next) => {
+  const isApi = req.path.startsWith('/api/');
+  const isHealth = req.path === '/api/health';
+  if (!isApi || isHealth) {
+    return next();
+  }
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({
+      success: false,
+      error:
+        'Database not connected yet or connection failed. Check MONGODB_URI in server/.env, then restart the server.',
+    });
+  }
+  next();
+});
 
 app.use('/api/auth', authRoutes);
 app.use('/api/admin/users', adminUsersRoutes);
@@ -82,47 +141,74 @@ app.use('/api/whatsapp-subscribers', whatsappSubscribersRoutes);
 app.use('/api/database', databaseRoutes);
 app.use('/api/campaign-popup', campaignPopupRoutes);
 
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'OK', message: 'CreditCardHunt API is running' });
+app.use((req, res, next) => {
+  if (req.path.startsWith('/api/')) {
+    return res.status(404).json({ success: false, error: 'API route not found' });
+  }
+  next();
 });
 
 app.use((err, req, res, next) => {
-  console.error(err.stack);
-  res.status(500).json({ error: 'Something went wrong!' });
+  if (res.headersSent) {
+    return next(err);
+  }
+  console.error(err.stack || err);
+  const payload = {
+    success: false,
+    error: err.message || 'Something went wrong!',
+  };
+  try {
+    res.status(500).json(payload);
+  } catch (sendErr) {
+    res.status(500).type('json').send(JSON.stringify(payload));
+  }
 });
 
 const isStandalone = require.main === module;
 
+if (isStandalone) {
+  const distPath = path.resolve(__dirname, '../dist');
+  if (process.env.NODE_ENV === 'production' && fs.existsSync(distPath)) {
+    app.use(express.static(distPath));
+
+    app.get(/^\/(?!api).*/, (req, res) => {
+      res.sendFile(path.join(distPath, 'index.html'));
+    });
+  }
+
+  app.listen(PORT, () => {
+    console.log(`🚀 Server listening on http://localhost:${PORT} (MongoDB connecting…)`);
+  });
+}
+
 const initPromise = mongoose
   .connect(MONGODB_URI, mongoConnectOptions)
   .then(async () => {
-    console.log('✅ Connected to MongoDB');
-    const dbn = mongoose.connection.db.databaseName;
-    console.log(`📦 Database: "${dbn}" | collection: "CreditCardListing" (open this in Compass)`);
+    try {
+      console.log('✅ Connected to MongoDB');
+      const dbn = mongoose.connection.db.databaseName;
+      console.log(`📦 Database: "${dbn}" | collection: "CreditCardListing" (open this in Compass)`);
 
-    await ensureBootstrapSuperAdmin();
+      await ensureBootstrapSuperAdmin();
 
-    if (isStandalone) {
-      const distPath = path.resolve(__dirname, '../dist');
-      if (process.env.NODE_ENV === 'production' && fs.existsSync(distPath)) {
-        app.use(express.static(distPath));
-
-        app.get(/^\/(?!api).*/, (req, res) => {
-          res.sendFile(path.join(distPath, 'index.html'));
-        });
+      if (String(process.env.SYNC_SUPER_ADMIN_ON_START || '').toLowerCase() === 'true') {
+        console.log('📝 SYNC_SUPER_ADMIN_ON_START=true → syncing SUPER_ADMIN_* to collection adminusers');
+        await syncSuperAdminFromEnv();
       }
-
-      app.listen(PORT, () => {
-        console.log(`🚀 Server running on http://localhost:${PORT}`);
-      });
+    } catch (err) {
+      console.error('❌ Post-connect init failed:', err && err.message ? err.message : err);
     }
   })
   .catch((err) => {
-    console.error('❌ MongoDB connection error:', err);
-    if (isStandalone) {
+    console.error('❌ MongoDB connection error:', err.message || err);
+    console.error('   Fix MONGODB_URI in server/.env, then restart. API will return 503 until DB connects.');
+    if (isStandalone && process.env.NODE_ENV === 'production') {
       process.exit(1);
     }
-    throw err;
   });
+
+mongoose.connection.on('disconnected', () => {
+  console.warn('⚠️  MongoDB disconnected — API routes will return 503 until reconnected.');
+});
 
 module.exports = { app, initPromise };

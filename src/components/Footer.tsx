@@ -2,15 +2,11 @@ import { useState } from 'react';
 import { Phone, Shield, Award } from 'lucide-react';
 import cchLogo from '../assets/cch-logo.png';
 import { creditCards } from '../data/creditCards';
+import { API_BASE_URL } from '../services/api';
 
 interface FooterProps {
   onNavigate: (page: string, filter?: string) => void;
 }
-
-const API_BASE =
-  typeof globalThis.window !== 'undefined' && ['localhost', '127.0.0.1'].includes(globalThis.window.location.hostname)
-    ? 'http://localhost:5000/api'
-    : '/api';
 
 const WHATSAPP_SUCCESS_MESSAGE = 'we can update you whatsapp and help you find best credit card for you';
 
@@ -26,7 +22,7 @@ export default function Footer({ onNavigate }: Readonly<FooterProps>) {
     setSubscribeMessage('');
 
     try {
-      const response = await fetch(`${API_BASE}/whatsapp-subscribers`, {
+      const response = await fetch(`${API_BASE_URL}/whatsapp-subscribers`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ number: whatsappNumber, source: 'footer-newsletter' }),

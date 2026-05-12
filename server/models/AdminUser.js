@@ -26,4 +26,5 @@ adminUserSchema.set('toJSON', {
   },
 });
 
-module.exports = mongoose.model('AdminUser', adminUserSchema);
+/** Collection name in MongoDB (matches Atlas/Compass "adminusers"). Password is stored as passwordHash (bcrypt), never plain text. */
+module.exports = mongoose.model('AdminUser', adminUserSchema, 'adminusers');

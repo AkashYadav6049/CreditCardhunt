@@ -1,11 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronRight, ExternalLink, Eye, EyeOff, Loader2, Sparkles } from 'lucide-react';
-
-const API_BASE =
-  typeof globalThis.window !== 'undefined' &&
-  ['localhost', '127.0.0.1'].includes(globalThis.window.location.hostname)
-    ? 'http://localhost:5000/api'
-    : '/api';
+import { API_BASE_URL } from '../services/api';
 
 const SESSION_HIDDEN_KEY = 'cch_home_campaign_popup_hidden';
 
@@ -86,7 +81,7 @@ export default function HomeCampaignPopup({ show }: Readonly<Props>) {
     }
 
     try {
-      const res = await fetch(`${API_BASE}/campaign-popup`);
+      const res = await fetch(`${API_BASE_URL}/campaign-popup`);
       const json = await res.json();
       if (!res.ok || !json.success) {
         throw new Error(json.error || 'Failed to load campaign');
@@ -133,7 +128,7 @@ export default function HomeCampaignPopup({ show }: Readonly<Props>) {
     setLeadError('');
     setLeadSubmitting(true);
     try {
-      const res = await fetch(`${API_BASE}/campaign-popup/leads`, {
+      const res = await fetch(`${API_BASE_URL}/campaign-popup/leads`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
