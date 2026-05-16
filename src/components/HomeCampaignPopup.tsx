@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronRight, ExternalLink, Eye, EyeOff, Loader2, Sparkles } from 'lucide-react';
+import { ExternalLink, Loader2, Sparkles, X } from 'lucide-react';
 import { API_BASE_URL } from '../services/api';
-
-const SESSION_HIDDEN_KEY = 'cch_home_campaign_popup_hidden';
+import { INDIAN_CITIES } from '../data/indianCities';
 
 interface CampaignActivePayload {
   campaignActive: true;
@@ -23,43 +22,58 @@ function normalizeHref(url: string) {
   return /^https?:\/\//i.test(t) ? t : `https://${t}`;
 }
 
+/** Indian states for campaign lead form (order as provided). */
+const INDIAN_STATES = [
+  'Andhra Pradesh',
+  'Arunachal Pradesh',
+  'Assam',
+  'Bihar',
+  'Chhattisgarh',
+  'Goa',
+  'Gujarat',
+  'Haryana',
+  'Himachal Pradesh',
+  'Jharkhand',
+  'Karnataka',
+  'Kerala',
+  'Madhya Pradesh',
+  'Maharashtra',
+  'Manipur',
+  'Meghalaya',
+  'Mizoram',
+  'Nagaland',
+  'Odisha',
+  'Punjab',
+  'Rajasthan',
+  'Sikkim',
+  'Tamil Nadu',
+  'Telangana',
+  'Tripura',
+  'Uttar Pradesh',
+  'Uttarakhand',
+  'West Bengal',
+] as const;
+
 interface Props {
-  /** When true, this component may show the home campaign popup (once per session until dismissed or lead submitted). */
-  show: boolean;
+  open: boolean;
+  onClose: () => void;
 }
 
-export default function HomeCampaignPopup({ show }: Readonly<Props>) {
+export default function HomeCampaignPopup({ open, onClose }: Readonly<Props>) {
   const [campaign, setCampaign] = useState<CampaignPayload | null>(null);
-  const [hidden, setHiddenState] = useState<boolean>(() => {
-    try {
-      return globalThis.sessionStorage.getItem(SESSION_HIDDEN_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [loading, setLoading] = useState(false);
 
   const [fullName, setFullName] = useState('');
   const [contactNumber, setContactNumber] = useState('');
   const [salaryRange, setSalaryRange] = useState('');
-  const [cityState, setCityState] = useState('');
+  const [city, setCity] = useState('');
+  const [stateName, setStateName] = useState('');
   const [leadSubmitting, setLeadSubmitting] = useState(false);
   const [leadError, setLeadError] = useState('');
 
-  const setHidden = useCallback((next: boolean) => {
-    setHiddenState(next);
-    try {
-      if (next) {
-        globalThis.sessionStorage.setItem(SESSION_HIDDEN_KEY, '1');
-      } else {
-        globalThis.sessionStorage.removeItem(SESSION_HIDDEN_KEY);
-      }
-    } catch {
-      // ignore
-    }
-  }, []);
-
   const loadCampaign = useCallback(async () => {
     setCampaign(null);
+    setLoading(true);
 
     let forceInactive = false;
     let forceActive = false;
@@ -77,6 +91,7 @@ export default function HomeCampaignPopup({ show }: Readonly<Props>) {
 
     if (forceInactive) {
       setCampaign({ campaignActive: false });
+      setLoading(false);
       return;
     }
 
@@ -98,22 +113,24 @@ export default function HomeCampaignPopup({ show }: Readonly<Props>) {
       setCampaign(json.data as CampaignPayload);
     } catch {
       setCampaign({ campaignActive: false });
+    } finally {
+      setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    if (!show) return;
+    if (!open) return;
     void loadCampaign();
-  }, [show, loadCampaign]);
+  }, [open, loadCampaign]);
 
   useEffect(() => {
-    if (!show || hidden) return;
+    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setHidden(true);
+      if (e.key === 'Escape') onClose();
     };
     globalThis.addEventListener('keydown', onKey);
     return () => globalThis.removeEventListener('keydown', onKey);
-  }, [show, hidden, setHidden]);
+  }, [open, onClose]);
 
   const handleApplyNow = () => {
     if (!campaign || !campaign.campaignActive) return;
@@ -121,6 +138,7 @@ export default function HomeCampaignPopup({ show }: Readonly<Props>) {
     if (href) {
       globalThis.open(href, '_blank', 'noopener,noreferrer');
     }
+    onClose();
   };
 
   const handleLeadSubmit = async (e: React.FormEvent) => {
@@ -135,8 +153,8 @@ export default function HomeCampaignPopup({ show }: Readonly<Props>) {
           fullName,
           contactNumber,
           salaryRange,
-          cityState,
-          source: 'home-campaign-popup',
+          cityState: `${city.trim()}, ${stateName}`.trim(),
+          source: 'apply-now-popup',
         }),
       });
       const json = await res.json();
@@ -149,9 +167,10 @@ export default function HomeCampaignPopup({ show }: Readonly<Props>) {
       setFullName('');
       setContactNumber('');
       setSalaryRange('');
-      setCityState('');
+      setCity('');
+      setStateName('');
       globalThis.alert(okText);
-      setHidden(true);
+      onClose();
     } catch (err) {
       setLeadError(err instanceof Error ? err.message : 'Something went wrong.');
     } finally {
@@ -159,54 +178,39 @@ export default function HomeCampaignPopup({ show }: Readonly<Props>) {
     }
   };
 
-  if (!show || !campaign) return null;
-
-  if (hidden) {
-    return (
-      <button
-        type="button"
-        onClick={() => setHidden(false)}
-        title="Show offers"
-        aria-label="Show offers"
-        className="fixed left-0 top-1/2 z-[100] flex -translate-y-1/2 items-center gap-2 rounded-r-2xl bg-gradient-to-r from-primary-600 to-primary-700 py-3 pl-3 pr-4 text-sm font-bold text-white shadow-2xl ring-1 ring-primary-700/40 transition hover:from-primary-700 hover:to-primary-800"
-      >
-        <Eye className="h-4 w-4" />
-        <span className="hidden sm:inline">Show</span>
-        <ChevronRight className="h-4 w-4" />
-      </button>
-    );
-  }
+  if (!open) return null;
 
   return (
-    <div
-      className="fixed inset-y-0 left-0 z-[100] flex items-center pl-4 md:pl-8"
-      role="presentation"
-    >
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+      <button
+        type="button"
+        className="absolute inset-0 bg-black/50 backdrop-blur-[1px]"
+        aria-label="Close dialog"
+        onClick={onClose}
+      />
       <div
         role="dialog"
-        aria-modal="false"
+        aria-modal="true"
         aria-labelledby="campaign-popup-title"
-        style={{
-          width: '19%',
-          minWidth: 280,
-          minHeight: '10%',
-          maxHeight: '85vh',
-        }}
-        className="pointer-events-auto relative overflow-y-auto rounded-3xl border border-gray-100 bg-white shadow-2xl ring-2 ring-primary-500/30"
+        className="pointer-events-auto relative z-10 w-full max-w-md max-h-[85vh] overflow-y-auto rounded-3xl border border-gray-100 bg-white shadow-2xl ring-2 ring-primary-500/30"
       >
         <button
           type="button"
-          onClick={() => setHidden(true)}
-          className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-xl border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-600 transition hover:bg-gray-50 hover:text-gray-800"
-          aria-label="Hide"
-          title="Hide"
+          onClick={onClose}
+          className="absolute right-3 top-3 inline-flex items-center justify-center rounded-xl border border-gray-200 bg-white p-2 text-gray-600 transition hover:bg-gray-50 hover:text-gray-800"
+          aria-label="Close"
+          title="Close"
         >
-          <EyeOff className="h-3.5 w-3.5" />
-          Hide
+          <X className="h-4 w-4" />
         </button>
 
-        {campaign.campaignActive ? (
-          <div className="p-4 pt-9">
+        {loading || !campaign ? (
+          <div className="flex min-h-[200px] flex-col items-center justify-center gap-3 p-8 pt-14">
+            <Loader2 className="h-8 w-8 animate-spin text-primary-600" aria-hidden />
+            <p className="text-sm text-gray-600">Loading offer…</p>
+          </div>
+        ) : campaign.campaignActive ? (
+          <div className="p-4 pt-14">
             <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50">
               <Sparkles className="h-6 w-6 text-emerald-600" />
             </div>
@@ -241,7 +245,7 @@ export default function HomeCampaignPopup({ show }: Readonly<Props>) {
             </button>
           </div>
         ) : (
-          <div className="p-4 pt-9">
+          <div className="p-4 pt-14">
             <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50">
               <Sparkles className="h-6 w-6 text-amber-600" />
             </div>
@@ -301,16 +305,43 @@ export default function HomeCampaignPopup({ show }: Readonly<Props>) {
               </div>
               <div>
                 <label htmlFor="campaign-city" className="mb-1 block text-sm font-medium text-gray-700">
-                  City &amp; state
+                  City
                 </label>
-                <input
+                <select
                   id="campaign-city"
-                  value={cityState}
-                  onChange={(e) => setCityState(e.target.value)}
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
                   required
-                  placeholder="e.g. Mumbai, Maharashtra"
+                  autoComplete="address-level2"
                   className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
-                />
+                >
+                  <option value="">Select city</option>
+                  {INDIAN_CITIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="campaign-state" className="mb-1 block text-sm font-medium text-gray-700">
+                  State
+                </label>
+                <select
+                  id="campaign-state"
+                  value={stateName}
+                  onChange={(e) => setStateName(e.target.value)}
+                  required
+                  autoComplete="address-level1"
+                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+                >
+                  <option value="">Select state</option>
+                  {INDIAN_STATES.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               {leadError && (

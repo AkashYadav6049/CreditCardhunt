@@ -56,7 +56,7 @@ export default function Header({ onNavigate, currentPage }: HeaderProps) {
             </div>
             <div>
               <h1 className="text-xl font-extrabold text-gray-900 leading-tight font-[var(--font-heading)]">
-                Credit<span className="text-primary-600">Card</span><span className="text-gray-900">Hunt</span><span className="text-gray-400 text-sm">.in</span>
+                Credit<span className="text-primary-600">Card</span><span className="text-gray-900">Hunt</span>
               </h1>
               <p className="text-[10px] text-gray-400 -mt-1 leading-tight">We Hunt Best Credit cards For You</p>
             </div>

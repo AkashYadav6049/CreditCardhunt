@@ -5,9 +5,10 @@ interface Props {
   card: CreditCard;
   onBack: () => void;
   onNavigate: (page: string, filter?: string) => void;
+  onApplyNow: () => void;
 }
 
-export default function CardDetailPage({ card, onBack, onNavigate }: Props) {
+export default function CardDetailPage({ card, onBack, onNavigate, onApplyNow }: Props) {
   return (
     <article className="max-w-6xl mx-auto px-4 py-8" itemScope itemType="https://schema.org/Product">
       {/* Breadcrumbs */}
@@ -65,7 +66,11 @@ export default function CardDetailPage({ card, onBack, onNavigate }: Props) {
               </div>
             </div>
             <div className="flex flex-col gap-2 flex-shrink-0">
-              <button className="bg-gradient-to-r from-primary-500 to-primary-600 text-white px-8 py-3 rounded-xl font-bold hover:from-primary-600 hover:to-primary-700 transition-all shadow-lg text-sm">
+              <button
+                type="button"
+                onClick={onApplyNow}
+                className="bg-gradient-to-r from-primary-500 to-primary-600 text-white px-8 py-3 rounded-xl font-bold hover:from-primary-600 hover:to-primary-700 transition-all shadow-lg text-sm"
+              >
                 Apply Now →
               </button>
               <button onClick={() => onNavigate('compare')} className="bg-white/10 text-white px-8 py-2.5 rounded-xl font-medium hover:bg-white/20 transition-all text-sm border border-white/20">
@@ -215,7 +220,11 @@ export default function CardDetailPage({ card, onBack, onNavigate }: Props) {
           <div className="bg-gradient-to-br from-primary-600 to-primary-800 rounded-2xl p-6 text-white shadow-xl">
             <h3 className="text-lg font-bold mb-2">Ready to Apply?</h3>
             <p className="text-primary-100 text-sm mb-4">Get instant approval and start earning rewards from day one.</p>
-            <button className="w-full bg-white text-primary-700 py-3 rounded-xl font-bold text-sm hover:bg-gray-100 transition-colors shadow-md">
+            <button
+              type="button"
+              onClick={onApplyNow}
+              className="w-full bg-white text-primary-700 py-3 rounded-xl font-bold text-sm hover:bg-gray-100 transition-colors shadow-md"
+            >
               Apply Now →
             </button>
             <p className="text-[10px] text-primary-200 mt-2 text-center">You will be redirected to the bank's website</p>

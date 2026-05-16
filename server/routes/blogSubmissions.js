@@ -5,7 +5,7 @@ const { requireAuth, requireRole } = require('../middleware/auth');
 
 router.get('/', async (req, res) => {
   try {
-    const rows = await BlogSubmission.find({})
+    const rows = await BlogSubmission.find(BlogSubmission.postQuery())
       .sort({ createdAt: -1 })
       .select('title subtitle slug createdAt')
       .lean();
@@ -21,7 +21,7 @@ router.get('/by-slug/:slug', async (req, res) => {
     const slug = String(req.params.slug || '')
       .trim()
       .toLowerCase();
-    const doc = await BlogSubmission.findOne({ slug }).lean();
+    const doc = await BlogSubmission.findOne({ slug, ...BlogSubmission.postQuery() }).lean();
 
     if (!doc) {
       return res.status(404).json({ success: false, error: 'Post not found' });
@@ -46,6 +46,7 @@ router.post('/', requireAuth, requireRole('super-admin', 'team-member'), async (
     }
 
     const submission = await BlogSubmission.create({
+      docType: 'post',
       title: req.body.title || '',
       subtitle: req.body.subtitle || '',
       bodyHtml: req.body.bodyHtml || '',

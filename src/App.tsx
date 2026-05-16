@@ -93,6 +93,7 @@ export default function App() {
   const [currentPage, setCurrentPage] = useState<Page>('home');
   const [filter, setFilter] = useState<string>('');
   const [selectedCard, setSelectedCard] = useState<CreditCard | null>(null);
+  const [campaignPopupOpen, setCampaignPopupOpen] = useState(false);
 
   const handleNavigate = useCallback((page: string, filterValue?: string) => {
     const nextPage = page as Page;
@@ -135,6 +136,12 @@ export default function App() {
 
     return () => window.removeEventListener('popstate', syncRoute);
   }, []);
+
+  useEffect(() => {
+    if (currentPage !== 'detail') {
+      setCampaignPopupOpen(false);
+    }
+  }, [currentPage]);
 
   // Update page title based on current page
   useEffect(() => {
@@ -246,6 +253,7 @@ export default function App() {
             card={selectedCard}
             onBack={handleBackFromDetail}
             onNavigate={handleNavigate}
+            onApplyNow={() => setCampaignPopupOpen(true)}
           />
         )}
 
@@ -306,7 +314,7 @@ export default function App() {
         )}
       </main>
 
-      <HomeCampaignPopup show={currentPage === 'home'} />
+      <HomeCampaignPopup open={campaignPopupOpen} onClose={() => setCampaignPopupOpen(false)} />
 
       <Footer onNavigate={handleNavigate} />
 

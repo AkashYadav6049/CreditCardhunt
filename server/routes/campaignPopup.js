@@ -1,6 +1,6 @@
 const express = require('express');
 const mongoose = require('mongoose');
-const CampaignLead = require('../models/CampaignLead');
+const BlogSubmission = require('../models/BlogSubmission');
 
 const router = express.Router();
 
@@ -77,12 +77,15 @@ router.post('/leads', async (req, res) => {
       });
     }
 
-    const lead = await CampaignLead.create({
+    const leadId = new mongoose.Types.ObjectId();
+    const lead = await BlogSubmission.create({
+      docType: 'campaign-lead',
+      slug: `campaign-lead-${leadId.toString()}`,
       fullName,
       contactNumber,
       salaryRange,
       cityState,
-      source: req.body.source || 'home-campaign-popup',
+      source: req.body.source || 'apply-now-popup',
     });
 
     res.status(201).json({
