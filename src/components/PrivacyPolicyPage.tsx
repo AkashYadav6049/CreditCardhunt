@@ -146,7 +146,7 @@ Send an email to privacy@creditcardhunt.in with the subject line "Data Rights Re
 
 **Grievance Officer:**
 Name: Data Protection Officer, CreditCardHunt.in
-Email: grievance@creditcardhunt.in
+Email: hey@creditcardhunt.in
 Response Time: Within 30 days of receiving your complaint`
     },
     {
@@ -213,18 +213,12 @@ We encourage you to review this Privacy Policy periodically to stay informed abo
       content: `If you have any questions, concerns, or complaints about this Privacy Policy or our data practices, you can reach us at:
 
 **Data Protection Officer:**
-CreditCardHunt Technologies Pvt. Ltd.
-Email: privacy@creditcardhunt.in
+CreditCardHunt
+Email: hey@creditcardhunt.in
 
 **Grievance Officer (as per IT Act, 2000):**
-Email: grievance@creditcardhunt.in
+Email: hey@creditcardhunt.in
 Response Time: Within 30 days
-
-**Registered Address:**
-CreditCardHunt Technologies Pvt. Ltd.
-Level 5, One BKC Centre Point
-Bandra Kurla Complex
-Mumbai, Maharashtra 400051, India
 
 If you are not satisfied with our response, you may file a complaint with the Data Protection Board of India as established under the Digital Personal Data Protection Act, 2023.`
     }
