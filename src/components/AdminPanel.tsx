@@ -274,7 +274,11 @@ export default function AdminPanel({ onNavigate }: AdminPanelProps = {}) {
 
       if (!response.success || !response.data) {
         const msg = response.error || 'Login failed';
-        if (msg === 'Invalid credentials') {
+        if (/database not connected|connection failed/i.test(msg)) {
+          setLoginError(
+            'Server is live but MongoDB is not connected on Hostinger. In hPanel → Environment Variables, set MONGODB_URI (full Atlas string), allow 0.0.0.0/0 in Atlas Network Access, then Redeploy. Check: creditcardhunt.in/api/health should show mongo connected.',
+          );
+        } else if (msg === 'Invalid credentials') {
           setLoginError(
             'Invalid email or password. Use admin@creditcardhunt.in and the exact SUPER_ADMIN_PASSWORD from server/.env. If you changed .env, run: cd server && npm run sync-admin, then restart the API.',
           );
