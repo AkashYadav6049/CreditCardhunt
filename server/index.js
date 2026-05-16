@@ -22,23 +22,33 @@ const { syncSuperAdminFromEnv } = require('./lib/syncSuperAdminFromEnv');
 const mongoConnectOptions = require('./mongoConnectOptions');
 
 dotenv.config({ path: path.join(__dirname, '.env') });
+dotenv.config({ path: path.join(process.cwd(), 'server', '.env') });
+
 const app = express();
 const PORT = process.env.PORT || 5000;
+const isProduction = process.env.NODE_ENV === 'production';
+
 const rawMongoUri = (process.env.MONGODB_URI || process.env.MONGO_URI || '')
   .trim()
   .replace(/^["']|["']$/g, '');
-if (!rawMongoUri) {
-  console.warn(
-    '⚠️  MONGODB_URI is empty — set it in server/.env. Using local MongoDB fallback (not Atlas).'
-  );
+
+let MONGODB_URI = rawMongoUri;
+if (!MONGODB_URI) {
+  if (isProduction) {
+    console.error(
+      '❌ MONGODB_URI is not set. Add it in Hostinger hPanel → Environment Variables (or server/.env locally), then redeploy.',
+    );
+    MONGODB_URI = '';
+  } else {
+    console.warn('⚠️  MONGODB_URI empty — using local MongoDB fallback mongodb://localhost:27017/creditcardhunt1');
+    MONGODB_URI = 'mongodb://localhost:27017/creditcardhunt1';
+  }
 }
-const MONGODB_URI = rawMongoUri || 'mongodb://localhost:27017/creditcardhunt1';
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
   .split(',')
   .map((origin) => origin.trim())
   .filter(Boolean);
 
-const isProduction = process.env.NODE_ENV === 'production';
 /** When ALLOWED_ORIGINS is set, still allow these in non-production so Vite dev is not blocked. */
 const LOCAL_DEV_ORIGINS = new Set([
   'http://localhost:5173',
@@ -195,8 +205,27 @@ if (isStandalone) {
   startServer();
 }
 
-const initPromise = mongoose
-  .connect(MONGODB_URI, mongoConnectOptions)
+async function connectMongoWithRetry(maxAttempts = 3) {
+  if (!MONGODB_URI) {
+    throw new Error('MONGODB_URI is not configured');
+  }
+  let lastError;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      await mongoose.connect(MONGODB_URI, mongoConnectOptions);
+      return;
+    } catch (err) {
+      lastError = err;
+      console.error(`❌ MongoDB connect attempt ${attempt}/${maxAttempts}:`, err.message || err);
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 2000 * attempt));
+      }
+    }
+  }
+  throw lastError;
+}
+
+const initPromise = connectMongoWithRetry()
   .then(async () => {
     try {
       console.log('✅ Connected to MongoDB');
@@ -214,9 +243,13 @@ const initPromise = mongoose
     }
   })
   .catch((err) => {
-    console.error('❌ MongoDB connection error:', err.message || err);
-    console.error('   Fix MONGODB_URI in server/.env, then restart. API will return 503 until DB connects.');
-    if (isStandalone && process.env.NODE_ENV === 'production') {
+    console.error('❌ MongoDB connection failed:', err.message || err);
+    console.error(
+      '   Hostinger: hPanel → Environment Variables → set MONGODB_URI (Atlas connection string).',
+    );
+    console.error('   Atlas: Network Access → allow 0.0.0.0/0 (or Hostinger IP). Then Redeploy.',
+    );
+    if (isStandalone && isProduction) {
       process.exit(1);
     }
   });
