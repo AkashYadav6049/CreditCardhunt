@@ -8,10 +8,15 @@
     "dev:web": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "postinstall": "npm install --prefix server --omit=dev",
+    "start": "node server/index.js",
     "server": "cd server && npm run dev",
     "server:prod": "cd server && npm start",
     "seed": "cd server && npm run seed",
     "dev:all": "npm run dev"
+  },
+  "engines": {
+    "node": ">=20"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",

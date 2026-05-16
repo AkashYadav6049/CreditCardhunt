@@ -148,6 +148,25 @@ app.use((req, res, next) => {
   next();
 });
 
+const distPath = path.resolve(__dirname, '../dist');
+
+/** Serve Vite build from dist/ (Hostinger + production). Always register when dist exists. */
+function attachDistFrontend() {
+  if (!fs.existsSync(distPath)) {
+    console.warn('⚠️  dist/ not found — run `npm run build` before starting the server.');
+    return;
+  }
+  app.use(express.static(distPath));
+  app.get(/^\/(?!api).*/, (req, res) => {
+    res.sendFile(path.join(distPath, 'index.html'));
+  });
+  console.log(`📂 Serving frontend from ${distPath}`);
+}
+
+if (isProduction || fs.existsSync(distPath)) {
+  attachDistFrontend();
+}
+
 app.use((err, req, res, next) => {
   if (res.headersSent) {
     return next(err);
@@ -164,21 +183,16 @@ app.use((err, req, res, next) => {
   }
 });
 
+function startServer() {
+  app.listen(PORT, () => {
+    console.log(`🚀 Server listening on port ${PORT} (MongoDB connecting…)`);
+  });
+}
+
 const isStandalone = require.main === module;
 
 if (isStandalone) {
-  const distPath = path.resolve(__dirname, '../dist');
-  if (process.env.NODE_ENV === 'production' && fs.existsSync(distPath)) {
-    app.use(express.static(distPath));
-
-    app.get(/^\/(?!api).*/, (req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
-    });
-  }
-
-  app.listen(PORT, () => {
-    console.log(`🚀 Server listening on http://localhost:${PORT} (MongoDB connecting…)`);
-  });
+  startServer();
 }
 
 const initPromise = mongoose
@@ -211,4 +225,4 @@ mongoose.connection.on('disconnected', () => {
   console.warn('⚠️  MongoDB disconnected — API routes will return 503 until reconnected.');
 });
 
-module.exports = { app, initPromise };
+module.exports = { app, initPromise, startServer };

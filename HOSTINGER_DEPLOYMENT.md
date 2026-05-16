@@ -15,7 +15,36 @@ This project is ready to run on a Hostinger VPS with a single Node.js server tha
 - The admin panel requires an API server
 - Shared hosting is fine for static sites, but not for a Node/Express backend
 
-## Deployment Steps
+## Hostinger Node.js Web App (hPanel + GitHub)
+
+Use these settings when importing `toolsp3/creditcardhunt` from GitHub:
+
+| Setting | Value |
+|---------|--------|
+| Framework | **Other** (not static-only / not Vite-only) |
+| Root directory | `./` |
+| Node version | **20.x** or **22.x** |
+| Install | `npm install` (runs `postinstall` → installs `server/` deps) |
+| Build | `npm run build` |
+| Start / Entry file | `server.js` or `npm start` → `node server/index.js` |
+| Output directory | `dist` |
+
+**Environment variables** (hPanel → Environment Variables):
+
+```env
+NODE_ENV=production
+MONGODB_URI=mongodb+srv://...
+JWT_SECRET=...
+ALLOWED_ORIGINS=https://yourdomain.com,https://www.yourdomain.com
+SUPER_ADMIN_EMAIL=admin@yourdomain.com
+SUPER_ADMIN_PASSWORD=...
+```
+
+Hostinger sets `PORT` automatically (often `3000`). Do not deploy as a static-only site — the Express server must run.
+
+---
+
+## VPS Deployment Steps
 
 1. Create a Hostinger VPS and install Ubuntu.
 2. Install Node.js 20+, npm, and PM2.
