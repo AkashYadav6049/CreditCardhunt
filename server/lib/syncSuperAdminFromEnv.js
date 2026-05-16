@@ -7,7 +7,7 @@ const AdminUser = require('../models/AdminUser');
 
 async function syncSuperAdminFromEnv() {
   const emailRaw = process.env.SUPER_ADMIN_EMAIL;
-  const password = process.env.SUPER_ADMIN_PASSWORD;
+  const password = (process.env.SUPER_ADMIN_PASSWORD || '').trim();
   const name = (process.env.SUPER_ADMIN_NAME || 'Super Admin').trim() || 'Super Admin';
 
   if (!emailRaw || !password) {

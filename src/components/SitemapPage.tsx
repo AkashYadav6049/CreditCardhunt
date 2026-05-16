@@ -51,7 +51,6 @@ export default function SitemapPage({ onNavigate }: Props) {
               { label: 'Compare Cards', page: 'compare', desc: 'Side-by-side comparison tool' },
               { label: 'Banks', page: 'banks', desc: 'Browse cards by bank' },
               { label: 'Guides & Tips', page: 'guides', desc: 'Expert guides and FAQ' },
-              { label: 'Admin Panel', page: 'admin', desc: 'Manage credit cards (Admin only)' },
             ].map((item) => (
               <li key={item.page}>
                 <button

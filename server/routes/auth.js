@@ -20,13 +20,14 @@ function adminToPublicJson(admin) {
 
 router.post('/login', async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const email = typeof req.body.email === 'string' ? req.body.email.toLowerCase().trim() : '';
+    const password = typeof req.body.password === 'string' ? req.body.password : '';
 
     if (!email || !password) {
       return res.status(400).json({ success: false, error: 'Email and password are required' });
     }
 
-    const admin = await AdminUser.findOne({ email: email.toLowerCase().trim(), active: true });
+    const admin = await AdminUser.findOne({ email, active: true });
 
     if (!admin) {
       return res.status(401).json({ success: false, error: 'Invalid credentials' });

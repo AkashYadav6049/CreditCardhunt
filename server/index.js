@@ -74,7 +74,7 @@ async function ensureBootstrapSuperAdmin() {
   }
 
   const bootstrapEmail = process.env.SUPER_ADMIN_EMAIL;
-  const bootstrapPassword = process.env.SUPER_ADMIN_PASSWORD;
+  const bootstrapPassword = (process.env.SUPER_ADMIN_PASSWORD || '').trim();
 
   if (!bootstrapEmail || !bootstrapPassword) {
     console.warn('⚠️  No super admin found and SUPER_ADMIN_EMAIL/SUPER_ADMIN_PASSWORD were not provided.');

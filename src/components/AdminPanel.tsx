@@ -170,7 +170,7 @@ export default function AdminPanel({ onNavigate }: AdminPanelProps = {}) {
   const [authStatus, setAuthStatus] = useState<'loading' | 'unauthenticated' | 'authenticated'>('loading');
   const [currentUser, setCurrentUser] = useState<AdminUser | null>(null);
   const [loginError, setLoginError] = useState('');
-  const [loginForm, setLoginForm] = useState({ email: '', password: '' });
+  const [loginForm, setLoginForm] = useState({ email: 'admin@creditcardhunt.in', password: '' });
   const [showPassword, setShowPassword] = useState(false);
 
   const [activeTab, setActiveTab] = useState<'cards' | 'team'>('cards');
@@ -273,7 +273,16 @@ export default function AdminPanel({ onNavigate }: AdminPanelProps = {}) {
       const response = await authAPI.login(loginForm.email.trim(), loginForm.password);
 
       if (!response.success || !response.data) {
-        setLoginError(response.error || 'Login failed');
+        const msg = response.error || 'Login failed';
+        if (msg === 'Invalid credentials') {
+          setLoginError(
+            'Invalid email or password. Use admin@creditcardhunt.in and the exact SUPER_ADMIN_PASSWORD from server/.env. If you changed .env, run: cd server && npm run sync-admin, then restart the API.',
+          );
+        } else if ((response as { networkFailure?: boolean }).networkFailure) {
+          setLoginError(`${msg} Start the API with: npm run server (or npm run dev).`);
+        } else {
+          setLoginError(msg);
+        }
         return;
       }
 

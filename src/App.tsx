@@ -27,8 +27,16 @@ import {
   QuickTips
 } from './components/HomeSections';
 import { CreditCard } from './data/creditCards';
+import {
+  INTERNAL_ADMIN_PATH,
+  canAccessInternalAdmin,
+  isAdminPage,
+  isInternalAdminPath,
+} from './utils/internalAdmin';
 
 type Page = 'home' | 'cards' | 'detail' | 'compare' | 'banks' | 'guides' | 'about' | 'contact' | 'privacy' | 'terms' | 'disclaimer' | 'sitemap' | 'admin' | 'form-design' | 'blog-design' | 'blog' | 'database';
+
+const LEGACY_ADMIN_PATHS = new Set(['/admin', '/form-design', '/blog-design', '/database']);
 
 function getPathForPage(page: Page, filterValue?: string) {
   switch (page) {
@@ -43,10 +51,10 @@ function getPathForPage(page: Page, filterValue?: string) {
     case 'terms': return '/terms-of-service';
     case 'disclaimer': return '/disclaimer';
     case 'sitemap': return '/sitemap';
-    case 'admin': return '/admin';
-    case 'form-design': return '/form-design';
-    case 'blog-design': return '/blog-design';
-    case 'database': return '/database';
+    case 'admin': return INTERNAL_ADMIN_PATH;
+    case 'form-design': return `${INTERNAL_ADMIN_PATH}/form-design`;
+    case 'blog-design': return `${INTERNAL_ADMIN_PATH}/blog-design`;
+    case 'database': return `${INTERNAL_ADMIN_PATH}/database`;
     case 'blog':
       return filterValue ? `/blog/${encodeURIComponent(filterValue)}` : '/blog';
     default: return '/';
@@ -68,6 +76,29 @@ function getPageFromLocation() {
     return { page: 'blog' as Page, filter: '' };
   }
 
+  if (isInternalAdminPath(path)) {
+    if (!canAccessInternalAdmin()) {
+      return { page: 'home' as Page, filter: '' };
+    }
+    if (path === INTERNAL_ADMIN_PATH) {
+      return { page: 'admin' as Page, filter: '' };
+    }
+    if (path === `${INTERNAL_ADMIN_PATH}/form-design`) {
+      return { page: 'form-design' as Page, filter: '' };
+    }
+    if (path === `${INTERNAL_ADMIN_PATH}/blog-design`) {
+      return { page: 'blog-design' as Page, filter: '' };
+    }
+    if (path === `${INTERNAL_ADMIN_PATH}/database`) {
+      return { page: 'database' as Page, filter: '' };
+    }
+    return { page: 'home' as Page, filter: '' };
+  }
+
+  if (LEGACY_ADMIN_PATHS.has(path)) {
+    return { page: 'home' as Page, filter: '' };
+  }
+
   switch (path) {
     case '/cards':
       return { page: 'cards' as Page, filter: params.get('filter') || '' };
@@ -80,10 +111,6 @@ function getPageFromLocation() {
     case '/terms-of-service': return { page: 'terms' as Page, filter: '' };
     case '/disclaimer': return { page: 'disclaimer' as Page, filter: '' };
     case '/sitemap': return { page: 'sitemap' as Page, filter: '' };
-    case '/admin': return { page: 'admin' as Page, filter: '' };
-    case '/form-design': return { page: 'form-design' as Page, filter: '' };
-    case '/blog-design': return { page: 'blog-design' as Page, filter: '' };
-    case '/database': return { page: 'database' as Page, filter: '' };
     default: return { page: 'home' as Page, filter: '' };
   }
 }
@@ -97,6 +124,14 @@ export default function App() {
 
   const handleNavigate = useCallback((page: string, filterValue?: string) => {
     const nextPage = page as Page;
+    if (isAdminPage(nextPage) && !canAccessInternalAdmin()) {
+      window.history.pushState({}, '', '/');
+      setCurrentPage('home');
+      setFilter('');
+      setSelectedCard(null);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     const nextPath = getPathForPage(nextPage, filterValue);
     window.history.pushState({}, '', nextPath);
     setCurrentPage(nextPage);
@@ -126,6 +161,10 @@ export default function App() {
 
   useEffect(() => {
     const syncRoute = () => {
+      const { pathname } = window.location;
+      if (LEGACY_ADMIN_PATHS.has(pathname.replace(/\/$/, '') || '/')) {
+        window.history.replaceState({}, '', '/');
+      }
       const next = getPageFromLocation();
       setCurrentPage(next.page);
       setFilter(next.filter);
@@ -169,7 +208,9 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
-      <Header onNavigate={handleNavigate} currentPage={currentPage} />
+      {!isAdminPage(currentPage) && (
+        <Header onNavigate={handleNavigate} currentPage={currentPage} />
+      )}
 
       <main className="flex-1" role="main">
         {currentPage === 'home' && (
@@ -316,7 +357,7 @@ export default function App() {
 
       <HomeCampaignPopup open={campaignPopupOpen} onClose={() => setCampaignPopupOpen(false)} />
 
-      <Footer onNavigate={handleNavigate} />
+      {!isAdminPage(currentPage) && <Footer onNavigate={handleNavigate} />}
 
       {/* Scroll to Top Button */}
       <ScrollToTop />

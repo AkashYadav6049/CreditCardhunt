@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, Database, FileText, LayoutDashboard, Menu, NotebookPen, Search, Shield, X } from 'lucide-react';
+import { ChevronDown, Menu, Search, X } from 'lucide-react';
 import cchLogo from '../assets/cch-logo.png';
 
 interface HeaderProps {
@@ -10,12 +10,8 @@ interface HeaderProps {
 export default function Header({ onNavigate, currentPage }: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [showCategories, setShowCategories] = useState(false);
-  const [showAdmin, setShowAdmin] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-
-  const adminPages = new Set(['admin', 'form-design', 'blog-design', 'database']);
-  const isOnAdmin = adminPages.has(currentPage);
 
   const categories = [
     { label: 'Travel Cards', slug: 'Travel' },
@@ -132,70 +128,11 @@ export default function Header({ onNavigate, currentPage }: HeaderProps) {
             </button>
 
             <button
-              onClick={() => onNavigate('contact')}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${currentPage === 'contact' ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
-            >
-              Contact
-            </button>
-
-            <button
               onClick={() => onNavigate('blog')}
               className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${currentPage === 'blog' ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
             >
               Blog
             </button>
-
-            <div
-              className="relative"
-              onMouseEnter={() => setShowAdmin(true)}
-              onMouseLeave={() => setShowAdmin(false)}
-            >
-              <button
-                type="button"
-                className={`flex items-center gap-1 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
-                  isOnAdmin ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-                }`}
-                onClick={() => setShowAdmin((prev) => !prev)}
-                aria-haspopup="menu"
-                aria-expanded={showAdmin}
-              >
-                <Shield className="h-3.5 w-3.5" />
-                Admin <ChevronDown className="h-3.5 w-3.5" />
-              </button>
-
-              {showAdmin && (
-                <div className="absolute right-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xl">
-                  <button
-                    type="button"
-                    onClick={() => { onNavigate('admin'); setShowAdmin(false); }}
-                    className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-50"
-                  >
-                    <LayoutDashboard className="h-4 w-4 text-gray-400" /> Admin Panel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { onNavigate('form-design'); setShowAdmin(false); }}
-                    className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-50"
-                  >
-                    <FileText className="h-4 w-4 text-gray-400" /> Card Form
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { onNavigate('blog-design'); setShowAdmin(false); }}
-                    className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-50"
-                  >
-                    <NotebookPen className="h-4 w-4 text-gray-400" /> Blog Editor
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { onNavigate('database'); setShowAdmin(false); }}
-                    className="flex w-full items-center gap-2 border-t border-gray-100 bg-gray-50 px-4 py-2.5 text-left text-sm font-semibold text-gray-800 hover:bg-gray-100"
-                  >
-                    <Database className="h-4 w-4 text-primary-600" /> Database
-                  </button>
-                </div>
-              )}
-            </div>
           </div>
 
           {/* Right Side */}
@@ -265,13 +202,6 @@ export default function Header({ onNavigate, currentPage }: HeaderProps) {
               <div className="border-t border-gray-100 my-2" />
               <button onClick={() => { onNavigate('about'); setMobileOpen(false); }} className="text-left px-4 py-3 rounded-lg text-gray-700 hover:bg-gray-50 font-medium">About Us</button>
               <button onClick={() => { onNavigate('blog'); setMobileOpen(false); }} className="text-left px-4 py-3 rounded-lg text-gray-700 hover:bg-gray-50 font-medium">Blog</button>
-              <button onClick={() => { onNavigate('contact'); setMobileOpen(false); }} className="text-left px-4 py-3 rounded-lg text-gray-700 hover:bg-gray-50 font-medium">Contact Us</button>
-              <div className="my-2 border-t border-gray-100" />
-              <p className="px-4 text-[10px] font-semibold uppercase tracking-wider text-gray-400">Admin</p>
-              <button onClick={() => { onNavigate('admin'); setMobileOpen(false); }} className="text-left px-4 py-3 rounded-lg text-gray-700 hover:bg-gray-50 font-medium">Admin Panel</button>
-              <button onClick={() => { onNavigate('form-design'); setMobileOpen(false); }} className="text-left px-4 py-3 rounded-lg text-gray-700 hover:bg-gray-50 font-medium">Card Form</button>
-              <button onClick={() => { onNavigate('blog-design'); setMobileOpen(false); }} className="text-left px-4 py-3 rounded-lg text-gray-700 hover:bg-gray-50 font-medium">Blog Editor</button>
-              <button onClick={() => { onNavigate('database'); setMobileOpen(false); }} className="text-left px-4 py-3 rounded-lg text-gray-700 hover:bg-gray-50 font-medium">Database</button>
             </div>
           </div>
         )}
