@@ -8,6 +8,7 @@ function loadEnvFiles() {
   const candidates = [
     path.join(cwd, '.env'),
     path.join(cwd, 'hostinger.env'),
+    path.join(cwd, 'production.env'),
     path.join(cwd, '.env.production'),
     path.join(cwd, 'server', '.env'),
     path.join(__dirname, '.env'),

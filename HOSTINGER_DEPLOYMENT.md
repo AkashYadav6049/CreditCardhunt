@@ -64,7 +64,9 @@ Check: [https://creditcardhunt.in/api/health](https://creditcardhunt.in/api/heal
 
 Local test before redeploy: `npm run verify-mongo` (reads `hostinger.env` + `server/.env`).
 
-`hostinger.env` is **gitignored** — GitHub deploy does **not** upload it. You must set variables in hPanel (or upload `hostinger.env` to the app root via File Manager as a fallback).
+`hostinger.env` is **gitignored** — GitHub deploy does **not** upload it.
+
+**Fallback:** `production.env` in the repo root is loaded on the server when hPanel vars are missing. Prefer hPanel env vars for production and remove secrets from `production.env` once hPanel is configured (keep the repo private).
 
 ---
 
