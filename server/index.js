@@ -2,10 +2,11 @@ const express = require('express');
 /** Route async rejections → Express error middleware (Express 4 does not do this by default). */
 require('express-async-errors');
 const cors = require('cors');
-const dotenv = require('dotenv');
 const mongoose = require('mongoose');
 const fs = require('fs');
 const path = require('path');
+const { loadEnvFiles } = require('./loadEnv');
+const { resolveMongoUri, describeMongoConfig } = require('./lib/resolveMongoUri');
 const bcrypt = require('bcrypt');
 const cardRoutes = require('./routes/cards');
 const categoryRoutes = require('./routes/categories');
@@ -21,28 +22,29 @@ const AdminUser = require('./models/AdminUser');
 const { syncSuperAdminFromEnv } = require('./lib/syncSuperAdminFromEnv');
 const mongoConnectOptions = require('./mongoConnectOptions');
 
-dotenv.config({ path: path.join(__dirname, '.env') });
-dotenv.config({ path: path.join(process.cwd(), 'server', '.env') });
+loadEnvFiles();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 const isProduction = process.env.NODE_ENV === 'production';
 
-const rawMongoUri = (process.env.MONGODB_URI || process.env.MONGO_URI || '')
-  .trim()
-  .replace(/^["']|["']$/g, '');
-
-let MONGODB_URI = rawMongoUri;
+let MONGODB_URI = resolveMongoUri();
 if (!MONGODB_URI) {
   if (isProduction) {
+    const cfg = describeMongoConfig();
     console.error(
-      '❌ MONGODB_URI is not set. Add it in Hostinger hPanel → Environment Variables (or server/.env locally), then redeploy.',
+      '❌ MONGODB_URI is not set. Hostinger: hPanel → Environment Variables → import hostinger.env (no # comment lines), or set MONGODB_URI / MONGODB_USER+PASSWORD+HOST. Then Redeploy.',
     );
+    console.error('   Atlas: Network Access → Allow 0.0.0.0/0');
+    console.error('   Config probe:', JSON.stringify(cfg));
     MONGODB_URI = '';
   } else {
     console.warn('⚠️  MONGODB_URI empty — using local MongoDB fallback mongodb://localhost:27017/creditcardhunt1');
     MONGODB_URI = 'mongodb://localhost:27017/creditcardhunt1';
   }
+} else if (isProduction) {
+  const cfg = describeMongoConfig();
+  console.log(`📡 MongoDB URI ready via ${cfg.source}`);
 }
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
   .split(',')
@@ -114,12 +116,17 @@ app.use(express.json());
 
 app.get('/api/health', (req, res) => {
   const ready = mongoose.connection.readyState === 1;
+  const cfg = describeMongoConfig();
   res.status(ready ? 200 : 503).json({
     status: ready ? 'OK' : 'DEGRADED',
     mongo: ready ? 'connected' : 'disconnected',
+    mongoConfigured: cfg.configured,
+    mongoConfigSource: cfg.source,
     message: ready
       ? 'CreditCardHunt API is running'
-      : 'MongoDB not connected — check MONGODB_URI in server/.env (network, Atlas IP allow list, credentials).',
+      : cfg.configured
+        ? 'MongoDB URI is set but connection failed — check Atlas Network Access (0.0.0.0/0) and credentials.'
+        : 'MONGODB_URI not set — add it in Hostinger hPanel Environment Variables and redeploy.',
   });
 });
 
@@ -166,6 +173,14 @@ function attachDistFrontend() {
     console.warn('⚠️  dist/ not found — run `npm run build` before starting the server.');
     return;
   }
+  const oneSignalWorker = path.join(distPath, 'OneSignalSDKWorker.js');
+  if (fs.existsSync(oneSignalWorker)) {
+    app.get('/OneSignalSDKWorker.js', (_req, res) => {
+      res.type('application/javascript; charset=utf-8');
+      res.sendFile(oneSignalWorker);
+    });
+  }
+
   app.use(express.static(distPath));
   app.get(/^\/(?!api).*/, (req, res) => {
     res.sendFile(path.join(distPath, 'index.html'));

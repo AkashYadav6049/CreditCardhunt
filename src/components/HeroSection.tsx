@@ -54,20 +54,22 @@ export default function HeroSection({ onNavigate, onSearch }: HeroProps) {
           </p>
 
           {/* Search */}
-          <form onSubmit={handleSubmit} className="max-w-2xl mx-auto mb-6" role="search" aria-label="Search credit cards">
-            <div className="relative flex items-center bg-white rounded-2xl shadow-xl shadow-gray-200/50 border border-gray-100 p-1.5 transition-shadow focus-within:shadow-2xl focus-within:shadow-primary-200/30 focus-within:border-primary-200">
-              <Search className="absolute left-5 w-5 h-5 text-gray-400" />
-              <input
-                type="text"
-                value={searchValue}
-                onChange={(e) => setSearchValue(e.target.value)}
-                placeholder="Search by card name, bank, or category..."
-                className="flex-1 pl-12 pr-4 py-3.5 text-sm md:text-base text-gray-800 placeholder-gray-400 focus:outline-none bg-transparent rounded-xl"
-                aria-label="Search credit cards"
-              />
+          <form onSubmit={handleSubmit} className="max-w-2xl mx-auto mb-6 px-1 sm:px-0" role="search" aria-label="Search credit cards">
+            <div className="flex flex-col gap-2 rounded-2xl border border-gray-100 bg-white p-2 shadow-xl shadow-gray-200/50 transition-shadow focus-within:border-primary-200 focus-within:shadow-2xl focus-within:shadow-primary-200/30 sm:flex-row sm:items-stretch sm:gap-0 sm:p-1.5">
+              <div className="relative min-w-0 flex-1">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400 sm:left-4" />
+                <input
+                  type="text"
+                  value={searchValue}
+                  onChange={(e) => setSearchValue(e.target.value)}
+                  placeholder="Search by card name, bank, or category..."
+                  className="w-full min-w-0 rounded-xl border-0 bg-transparent py-3 pl-11 pr-3 text-sm text-gray-800 placeholder-gray-400 focus:outline-none sm:py-3.5 sm:pl-12 sm:pr-4 md:text-base"
+                  aria-label="Search credit cards"
+                />
+              </div>
               <button
                 type="submit"
-                className="bg-gradient-to-r from-primary-600 to-primary-700 text-white px-6 md:px-8 py-3 rounded-xl text-sm font-semibold hover:from-primary-700 hover:to-primary-800 transition-all shadow-md whitespace-nowrap"
+                className="w-full shrink-0 rounded-xl bg-gradient-to-r from-primary-600 to-primary-700 px-5 py-3 text-sm font-semibold text-white shadow-md transition-all hover:from-primary-700 hover:to-primary-800 sm:w-auto sm:px-6 md:px-8"
               >
                 Search Cards
               </button>
