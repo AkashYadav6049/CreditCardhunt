@@ -13,6 +13,7 @@
     "server": "cd server && npm run dev",
     "server:prod": "cd server && npm start",
     "seed": "cd server && npm run seed",
+    "verify-mongo": "node scripts/verify-mongo.cjs",
     "dev:all": "npm run dev"
   },
   "engines": {

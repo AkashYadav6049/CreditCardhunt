@@ -42,6 +42,30 @@ SUPER_ADMIN_PASSWORD=...
 
 Hostinger sets `PORT` automatically (often `3000`). Do not deploy as a static-only site — the Express server must run.
 
+### Fix: “Server live but MongoDB not connected”
+
+Check: [https://creditcardhunt.in/api/health](https://creditcardhunt.in/api/health)
+
+| Response | Meaning |
+|----------|---------|
+| `"mongoConfigured": false` | **MONGODB_URI not set in hPanel** — env vars were never added or deploy ran before saving them. |
+| `"mongoConfigured": true`, `"mongo": "disconnected"` | URI is set but Atlas blocked the server — fix Network Access or password. |
+| `"mongo": "connected"` | OK — admin login will work. |
+
+**Steps (required once):**
+
+1. On your PC, open local `hostinger.env` (copy from `hostinger.env.example` if missing).
+2. Hostinger **hPanel** → **Websites** → **creditcardhunt.in** → **Deployments** (or **Environment variables**).
+3. Add **each line** as a separate variable (name = left of `=`, value = right). No quotes around values.
+   - Minimum: `NODE_ENV`, `MONGODB_URI`, `JWT_SECRET`, `ALLOWED_ORIGINS`, `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD`, `SYNC_SUPER_ADMIN_ON_START`
+4. **MongoDB Atlas** → **Network Access** → **Add IP Address** → **Allow access from anywhere** (`0.0.0.0/0`).
+5. Click **Save**, then **Redeploy** (env vars apply on deploy; changing them without redeploy often leaves the old process running).
+6. After deploy, health should return HTTP **200** with `"mongo": "connected"`.
+
+Local test before redeploy: `npm run verify-mongo` (reads `hostinger.env` + `server/.env`).
+
+`hostinger.env` is **gitignored** — GitHub deploy does **not** upload it. You must set variables in hPanel (or upload `hostinger.env` to the app root via File Manager as a fallback).
+
 ---
 
 ## VPS Deployment Steps
