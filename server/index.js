@@ -106,6 +106,17 @@ async function ensureBootstrapSuperAdmin() {
   console.log('✅ Bootstrap super admin created');
 }
 
+/** www often points at a separate/broken Hostinger binding — send traffic to apex. */
+const CANONICAL_HOST = (process.env.CANONICAL_HOST || 'creditcardhunt.in').replace(/^www\./, '');
+app.use((req, res, next) => {
+  if (!isProduction) return next();
+  const host = (req.hostname || '').toLowerCase();
+  if (host === `www.${CANONICAL_HOST}`) {
+    return res.redirect(301, `https://${CANONICAL_HOST}${req.originalUrl}`);
+  }
+  return next();
+});
+
 app.use(
   cors({
     origin: allowedOrigins.length > 0 ? corsOriginResolver : true,
@@ -220,24 +231,49 @@ if (isStandalone) {
   startServer();
 }
 
-async function connectMongoWithRetry(maxAttempts = 3) {
-  if (!MONGODB_URI) {
+let mongoReconnectTimer = null;
+
+async function connectMongoWithRetry(maxAttempts) {
+  const attempts = maxAttempts ?? (isProduction ? 10 : 3);
+  const uri = resolveMongoUri() || MONGODB_URI;
+  if (!uri) {
     throw new Error('MONGODB_URI is not configured');
   }
+  if (mongoose.connection.readyState === 1) {
+    return;
+  }
+  if (mongoose.connection.readyState !== 0) {
+    await mongoose.disconnect().catch(() => {});
+  }
   let lastError;
-  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
-      await mongoose.connect(MONGODB_URI, mongoConnectOptions);
+      await mongoose.connect(uri, mongoConnectOptions);
+      MONGODB_URI = uri;
       return;
     } catch (err) {
       lastError = err;
-      console.error(`❌ MongoDB connect attempt ${attempt}/${maxAttempts}:`, err.message || err);
-      if (attempt < maxAttempts) {
+      console.error(`❌ MongoDB connect attempt ${attempt}/${attempts}:`, err.message || err);
+      if (attempt < attempts) {
         await new Promise((r) => setTimeout(r, 2000 * attempt));
       }
     }
   }
   throw lastError;
+}
+
+function scheduleMongoReconnect() {
+  if (!isProduction || !MONGODB_URI || mongoReconnectTimer) return;
+  mongoReconnectTimer = setTimeout(async () => {
+    mongoReconnectTimer = null;
+    try {
+      await connectMongoWithRetry(5);
+      console.log('✅ MongoDB reconnected');
+    } catch (err) {
+      console.error('❌ MongoDB reconnect failed:', err.message || err);
+      scheduleMongoReconnect();
+    }
+  }, 5000);
 }
 
 const initPromise = connectMongoWithRetry()
@@ -264,13 +300,11 @@ const initPromise = connectMongoWithRetry()
     );
     console.error('   Atlas: Network Access → allow 0.0.0.0/0 (or Hostinger IP). Then Redeploy.',
     );
-    if (isStandalone && isProduction) {
-      process.exit(1);
-    }
   });
 
 mongoose.connection.on('disconnected', () => {
   console.warn('⚠️  MongoDB disconnected — API routes will return 503 until reconnected.');
+  scheduleMongoReconnect();
 });
 
-module.exports = { app, initPromise, startServer };
+module.exports = { app, initPromise, startServer, connectMongoWithRetry };

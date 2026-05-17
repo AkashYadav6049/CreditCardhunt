@@ -17,9 +17,18 @@ if (mongoCfg.configured) {
   console.log(`📡 MongoDB config: ${mongoCfg.source} (${mongoCfg.length} chars)`);
 } else {
   console.error(
-    '❌ MongoDB not configured. Set MONGODB_URI in hPanel Environment Variables, or upload hostinger.env to the app root, then redeploy.',
+    '❌ MongoDB not configured. Set MONGODB_URI in hPanel or ensure production.env exists, then redeploy.',
   );
 }
 
-const { startServer } = require('./server/index.js');
-startServer();
+const { startServer, initPromise } = require('./server/index.js');
+
+initPromise
+  .then(() => {
+    startServer();
+  })
+  .catch((err) => {
+    console.error('⚠️  MongoDB not ready at startup:', err.message || err);
+    console.error('   Server will start; /api/health shows status. Retrying connection in background.');
+    startServer();
+  });

@@ -276,7 +276,7 @@ export default function AdminPanel({ onNavigate }: AdminPanelProps = {}) {
         const msg = response.error || 'Login failed';
         if (/database not connected|connection failed/i.test(msg)) {
           setLoginError(
-            'Server is live but MongoDB is not connected on Hostinger. In hPanel → Environment Variables, set MONGODB_URI (full Atlas string), allow 0.0.0.0/0 in Atlas Network Access, then Redeploy. Check: creditcardhunt.in/api/health should show mongo connected.',
+            'Database not connected. Open https://creditcardhunt.in/api/health (use creditcardhunt.in without www). If mongo is disconnected, redeploy from GitHub or set MONGODB_URI in Hostinger hPanel and allow 0.0.0.0/0 in Atlas Network Access.',
           );
         } else if (msg === 'Invalid credentials') {
           setLoginError(
