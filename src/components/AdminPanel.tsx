@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 're
 import {
   AlertTriangle,
   Building2,
-  CheckCircle2,
   Crown,
   Eye,
   EyeOff,
@@ -1064,17 +1063,6 @@ export default function AdminPanel({ onNavigate }: AdminPanelProps = {}) {
         </section>
       )}
 
-      <div className="mt-10 rounded-3xl border border-gray-100 bg-gray-50 p-5 text-sm text-gray-600">
-        <div className="flex items-start gap-3">
-          <CheckCircle2 className="mt-0.5 h-5 w-5 flex-shrink-0 text-emerald-500" />
-          <div>
-            <p className="font-semibold text-gray-900">Production ready for Hostinger</p>
-            <p className="mt-1">
-              The backend can serve the React build directly from <code className="rounded bg-white px-1.5 py-0.5">/dist</code> on a Hostinger VPS, so your frontend and admin panel can run on one Node server behind Nginx.
-            </p>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }
