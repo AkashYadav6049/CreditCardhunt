@@ -116,8 +116,9 @@ export default function Footer({ onNavigate }: Readonly<FooterProps>) {
                 className="h-14 w-auto object-contain drop-shadow-lg group-hover:scale-105 transition-transform"
               />
               <span className="text-lg font-bold text-white group-hover:text-primary-300 transition-colors">
-                Credit<span className="text-primary-300">Card</span>Hunt<span className="text-gray-500 text-sm">.in</span>
-              </span>
+                Credit<span className="text-primary-300">Card</span>Hunt
+                </span>
+            
             </button>
             <p className="text-sm text-gray-400 mb-4 leading-relaxed">
               India's most trusted credit card directory. Compare 200+ cards from 30+ banks. Make smarter financial decisions.

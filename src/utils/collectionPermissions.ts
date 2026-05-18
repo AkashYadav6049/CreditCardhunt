@@ -52,6 +52,14 @@ export function canManageCards(user: {
   return user.collectionPermissions?.some((p) => p.collection === 'CreditCardListing' && p.access === 'write') ?? false;
 }
 
+export function canWriteBlog(user: {
+  role?: string;
+  collectionPermissions?: CollectionPermission[];
+}): boolean {
+  if (user.role === 'super-admin') return true;
+  return user.collectionPermissions?.some((p) => p.collection === 'Blog' && p.access === 'write') ?? false;
+}
+
 export function canWriteCollection(
   permissions: CollectionPermission[] | undefined,
   collectionName: string,

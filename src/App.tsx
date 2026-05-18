@@ -202,7 +202,7 @@ export default function App() {
       'form-design': 'Form Design Preview - CreditCardHunt.in',
       'blog-design': 'Blog Post Editor - CreditCardHunt.in',
       blog: filter ? `${filter} | CreditCardHunt.in Blog` : `Blog | Credit Card Guides & Articles ${currentYear} | CreditCardHunt.in`,
-      database: 'Database - Admin Only | CreditCardHunt.in',
+      database: 'CCH Listing - Admin Only | CreditCardHunt.in',
     };
     document.title = titles[currentPage] || titles.home;
 

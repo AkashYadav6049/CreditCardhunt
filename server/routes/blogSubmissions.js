@@ -7,7 +7,7 @@ router.get('/', async (req, res) => {
   try {
     const rows = await BlogSubmission.find(BlogSubmission.postQuery())
       .sort({ createdAt: -1 })
-      .select('title subtitle slug createdAt')
+      .select('title subtitle slug bodyHtml faqHtml createdAt')
       .lean();
 
     res.json({ success: true, data: rows });

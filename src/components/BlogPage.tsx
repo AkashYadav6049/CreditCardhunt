@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+﻿import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
   Bold,
@@ -22,6 +22,7 @@ import {
   getStoredAdminToken,
   setStoredAdminToken,
 } from '../services/api';
+import { canWriteBlog } from '../utils/collectionPermissions';
 
 interface NavigateProp {
   onNavigate: (page: string, filter?: string) => void;
@@ -31,49 +32,21 @@ interface BlogPageProps extends NavigateProp {
   slug: string;
 }
 
-type ListItem = { _id: string; title: string; subtitle: string; slug: string; createdAt?: string };
-type Post = ListItem & { bodyHtml: string; faqHtml: string };
-
-function getBlogPostAbsoluteUrl(slug: string) {
-  const path = `/blog/${encodeURIComponent(slug)}`;
-  if (typeof globalThis.location === 'undefined') return path;
-  return `${globalThis.location.origin}${path}`;
-}
-
-function getBlogListingAbsoluteUrl() {
-  if (typeof globalThis.location === 'undefined') return '/blog';
-  return `${globalThis.location.origin}/blog`;
-}
+type Post = {
+  _id: string;
+  title: string;
+  subtitle: string;
+  slug: string;
+  bodyHtml: string;
+  faqHtml: string;
+  createdAt?: string;
+};
 
 export default function BlogPage({ onNavigate, slug }: Readonly<BlogPageProps>) {
-  const [list, setList] = useState<ListItem[] | null>(null);
+  const [list, setList] = useState<Post[] | null>(null);
   const [post, setPost] = useState<Post | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [reloadCounter, setReloadCounter] = useState(0);
-  const [isBlogAdmin, setIsBlogAdmin] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    async function checkAdmin() {
-      if (!getStoredAdminToken()) {
-        if (!cancelled) setIsBlogAdmin(false);
-        return;
-      }
-      const me = await authAPI.me();
-      if (cancelled) return;
-      if (me.success && me.data && (me.data.role === 'super-admin' || me.data.role === 'team-member')) {
-        setIsBlogAdmin(true);
-      } else {
-        setIsBlogAdmin(false);
-      }
-    }
-    void checkAdmin();
-    return () => {
-      cancelled = true;
-    };
-  }, [reloadCounter]);
-
   useEffect(() => {
     let cancelled = false;
 
@@ -125,7 +98,7 @@ export default function BlogPage({ onNavigate, slug }: Readonly<BlogPageProps>) 
     return () => {
       cancelled = true;
     };
-  }, [slug, reloadCounter]);
+  }, [slug]);
 
   useEffect(() => {
     if (post?.title) {
@@ -168,43 +141,24 @@ export default function BlogPage({ onNavigate, slug }: Readonly<BlogPageProps>) 
           <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900 mb-2">Blog</h1>
           <p className="text-sm text-gray-600 mb-8">Guides and articles on credit cards in India.</p>
 
-          <BlogPostForm
-            canPost={isBlogAdmin}
-            onNavigate={onNavigate}
-            onCreated={() => setReloadCounter((n) => n + 1)}
-          />
-
           {error && list.length === 0 && <p className="text-sm text-amber-700 mb-4">{error}</p>}
           {list.length === 0 ? (
-            <p className="text-sm text-gray-500">No posts yet. Add one from the admin blog editor.</p>
+            <p className="text-sm text-gray-500">No posts published yet. Check back soon.</p>
           ) : (
-            <ul className="space-y-4">
-              {list.map((item) => {
-                const postUrl = getBlogPostAbsoluteUrl(item.slug);
-                return (
-                  <li key={item._id} className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-                    <h2 className="text-lg font-bold text-gray-900">
-                      <a
-                        href={postUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-gray-900 hover:text-primary-600 transition-colors"
-                      >
+            <ul className="space-y-10">
+              {list.map((item) => (
+                <li key={item._id} className="rounded-2xl border border-gray-200 bg-white p-6 md:p-8 shadow-sm">
+                  <article>
+                    <header className="mb-6">
+                      <h2 className="text-xl md:text-2xl font-extrabold text-gray-900">
                         {item.title || 'Untitled'}
-                      </a>
-                    </h2>
-                    {item.subtitle ? <p className="text-sm text-gray-600 mt-1">{item.subtitle}</p> : null}
-                    <a
-                      href={postUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-3 inline-block text-sm font-semibold text-primary-600 hover:text-primary-700"
-                    >
-                      Read full article (opens in new tab) →
-                    </a>
-                  </li>
-                );
-              })}
+                      </h2>
+                      {item.subtitle ? <p className="text-base text-gray-600 mt-2">{item.subtitle}</p> : null}
+                    </header>
+                    <BlogPostContent bodyHtml={item.bodyHtml} faqHtml={item.faqHtml} />
+                  </article>
+                </li>
+              ))}
             </ul>
           )}
         </>
@@ -217,40 +171,16 @@ export default function BlogPage({ onNavigate, slug }: Readonly<BlogPageProps>) 
             {post.subtitle ? <p className="text-lg text-gray-600">{post.subtitle}</p> : null}
           </header>
 
-          <section className="mb-12" aria-labelledby="blog-body-heading">
-            <h2 id="blog-body-heading" className="text-lg font-bold text-gray-900 mb-4 pb-2 border-b border-gray-200">
-              Rich text body
-            </h2>
-            <div
-              className="blog-body text-gray-800 text-sm leading-relaxed space-y-4 [&_p]:my-3 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:mt-8 [&_h2]:mb-2 [&_h3]:text-lg [&_h3]:font-semibold [&_h3]:mt-6 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_a]:text-primary-600 [&_a]:underline"
-              dangerouslySetInnerHTML={{
-                __html: post.bodyHtml?.trim()
-                  ? post.bodyHtml
-                  : '<p class="text-gray-500">No article body was added for this post.</p>',
-              }}
-            />
-          </section>
-
-          <section className="mt-12 pt-8 border-t border-gray-200" aria-labelledby="blog-faq-heading">
-            <h2 id="blog-faq-heading" className="text-lg font-bold text-gray-900 mb-4 pb-2 border-b border-gray-200">
-              FAQ questions
-            </h2>
-            {post.faqHtml?.trim() ? (
-              <div
-                className="blog-faq text-gray-800 text-sm leading-relaxed space-y-4 [&_p]:my-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_a]:text-primary-600 [&_a]:underline"
-                dangerouslySetInnerHTML={{ __html: post.faqHtml }}
-              />
-            ) : (
-              <p className="text-sm text-gray-500 rounded-xl border border-dashed border-gray-200 bg-gray-50 px-4 py-6">
-                No FAQ content for this article yet.
-              </p>
-            )}
-          </section>
+          <BlogPostContent bodyHtml={post.bodyHtml} faqHtml={post.faqHtml} />
 
           <p className="mt-10 text-sm text-gray-500">
-            <a href={getBlogListingAbsoluteUrl()} className="font-semibold text-primary-600 hover:text-primary-700">
+            <button
+              type="button"
+              onClick={() => onNavigate('blog')}
+              className="font-semibold text-primary-600 hover:text-primary-700"
+            >
               ← All blogs
-            </a>
+            </button>
             <span className="mx-2 text-gray-300">|</span>
             <button type="button" onClick={() => onNavigate('home')} className="font-semibold text-primary-600 hover:text-primary-700">
               Home
@@ -262,167 +192,30 @@ export default function BlogPage({ onNavigate, slug }: Readonly<BlogPageProps>) 
   );
 }
 
-function BlogPostForm({
-  canPost,
-  onNavigate,
-  onCreated,
-}: Readonly<{ canPost: boolean; onNavigate: (page: string) => void; onCreated?: () => void }>) {
-  const [submitStatus, setSubmitStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
-  const [submitMessage, setSubmitMessage] = useState('');
-
-  if (!canPost) {
-    return (
-      <section
-        className="rounded-2xl border border-gray-200 bg-gray-50 p-5 md:p-6 shadow-sm mb-10"
-        aria-labelledby="blog-admin-only-heading"
-      >
-        <h2 id="blog-admin-only-heading" className="text-sm font-bold text-gray-900">
-          Submit a new post
-        </h2>
-        <p className="mt-2 text-sm text-gray-600">
-          Creating posts is limited to signed-in admins (same account as the Admin Panel). Public visitors can still read
-          articles below.
-        </p>
-        <div className="mt-4 flex flex-wrap gap-3">
-          <button
-            type="button"
-            onClick={() => onNavigate('admin')}
-            className="rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white shadow transition hover:bg-primary-700"
-          >
-            Admin sign in
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('blog-design')}
-            className="rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-800 transition hover:bg-gray-50"
-          >
-            Blog editor
-          </button>
-        </div>
-      </section>
-    );
-  }
-
-  const getEditorHtml = (id: string) => {
-    const element = document.getElementById(id);
-    return element?.innerHTML?.trim() || '';
-  };
-
-  const getInputValue = (id: string) => {
-    const element = document.getElementById(id) as HTMLInputElement | null;
-    return element?.value?.trim() || '';
-  };
-
-  const clearForm = () => {
-    ['blog-page-title', 'blog-page-subtitle', 'blog-page-slug'].forEach((id) => {
-      const el = document.getElementById(id) as HTMLInputElement | null;
-      if (el) el.value = '';
-    });
-    ['blog-page-body', 'blog-page-faq'].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.innerHTML = '';
-    });
-  };
-
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setSubmitStatus('saving');
-    setSubmitMessage('');
-
-    const payload = {
-      title: getInputValue('blog-page-title'),
-      subtitle: getInputValue('blog-page-subtitle'),
-      bodyHtml: getEditorHtml('blog-page-body'),
-      faqHtml: getEditorHtml('blog-page-faq'),
-      slug: getInputValue('blog-page-slug'),
-    };
-
-    try {
-      const response = await fetch(`${API_BASE_URL}/blog-submissions`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(payload),
-      });
-      const result = await response.json();
-
-      if (response.status === 401) {
-        clearStoredAdminToken();
-        throw new Error('Session expired. Sign in again from Admin Panel.');
-      }
-
-      if (!response.ok || !result.success) {
-        throw new Error(result.error || 'Failed to save blog post');
-      }
-
-      setSubmitStatus('success');
-      setSubmitMessage('Your Blog data has been Submitted');
-      clearForm();
-      globalThis.alert('Your Blog data has been Submitted');
-      onCreated?.();
-    } catch (e) {
-      setSubmitStatus('error');
-      setSubmitMessage(e instanceof Error ? e.message : 'Failed to save blog post.');
-    }
-  };
-
-  let statusColor = 'text-gray-600';
-  if (submitStatus === 'success') statusColor = 'text-emerald-600';
-  else if (submitStatus === 'error') statusColor = 'text-red-600';
-
+function BlogPostContent({ bodyHtml, faqHtml }: Readonly<{ bodyHtml?: string; faqHtml?: string }>) {
   return (
-    <section className="rounded-2xl border border-gray-200 bg-white p-5 md:p-7 shadow-sm mb-10" aria-labelledby="blog-form-heading">
-      <header className="mb-2">
-        <h2 id="blog-form-heading" className="text-lg md:text-xl font-bold text-gray-900">
-          Submit a Blog Post
-        </h2>
-        <p className="mt-1 text-xs text-gray-500">Fill in all 5 fields below and submit.</p>
-      </header>
-
-      <form onSubmit={handleSubmit} className="mt-6 space-y-7">
-        <FormField label="Title" fieldId="blog-page-title" value="" helper="Main headline for the article" />
-
-        <FormField label="Sub title" fieldId="blog-page-subtitle" value="" helper="Supporting line under the title" />
-
-        <div>
-          <label htmlFor="blog-page-body" className="block text-sm font-medium text-gray-700 mb-2">
-            Body
-          </label>
-          <RichTextEditor id="blog-page-body" placeholder="Write the article body..." minHeightClass="min-h-[220px]" />
-          <p className="mt-1.5 block text-xs text-gray-500">Rich text body shown on the blog detail page.</p>
-        </div>
-
-        <div>
-          <label htmlFor="blog-page-faq" className="block text-sm font-medium text-gray-700 mb-2">
-            FAQ
-          </label>
-          <RichTextEditor id="blog-page-faq" placeholder="Questions and answers..." minHeightClass="min-h-[180px]" />
-          <p className="mt-1.5 block text-xs text-gray-500">FAQ section shown at the bottom of the blog detail page.</p>
-        </div>
-
-        <FormField
-          label="URL slug"
-          fieldId="blog-page-slug"
-          value=""
-          helper="Lowercase, hyphens only (e.g. best-hdfc-travel-cards). Used as /blog/your-slug"
+    <>
+      <section className="mb-8" aria-label="Article body">
+        <div
+          className="blog-body text-gray-800 text-sm leading-relaxed space-y-4 [&_p]:my-3 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:mt-8 [&_h2]:mb-2 [&_h3]:text-lg [&_h3]:font-semibold [&_h3]:mt-6 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_a]:text-primary-600 [&_a]:underline"
+          dangerouslySetInnerHTML={{
+            __html: bodyHtml?.trim()
+              ? bodyHtml
+              : '<p class="text-gray-500">No article body was added for this post.</p>',
+          }}
         />
+      </section>
 
-        <div className="pt-2 flex justify-center">
-          <button
-            type="submit"
-            disabled={submitStatus === 'saving'}
-            className="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-primary-600 to-primary-700 px-8 py-3 text-sm font-bold text-white shadow-lg transition hover:from-primary-700 hover:to-primary-800 disabled:opacity-60"
-          >
-            {submitStatus === 'saving' ? 'Submitting...' : 'Submit'}
-          </button>
-        </div>
-
-        {submitStatus !== 'idle' && (
-          <p className={`text-center text-sm ${statusColor}`}>
-            {submitMessage || (submitStatus === 'saving' ? 'Submitting...' : '')}
-          </p>
-        )}
-      </form>
-    </section>
+      {faqHtml?.trim() ? (
+        <section className="pt-6 border-t border-gray-200" aria-label="FAQ">
+          <h3 className="text-base font-bold text-gray-900 mb-3">FAQ</h3>
+          <div
+            className="blog-faq text-gray-800 text-sm leading-relaxed space-y-4 [&_p]:my-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_a]:text-primary-600 [&_a]:underline"
+            dangerouslySetInnerHTML={{ __html: faqHtml }}
+          />
+        </section>
+      ) : null}
+    </>
   );
 }
 
@@ -430,10 +223,11 @@ interface BlogAdminUserShape {
   name: string;
   email: string;
   role: 'super-admin' | 'team-member';
+  collectionPermissions?: Array<{ collection: string; access: 'read' | 'write' }>;
 }
 
 export function BlogDesignPage({ onNavigate }: Readonly<NavigateProp>) {
-  const [authStatus, setAuthStatus] = useState<'loading' | 'unauthenticated' | 'authenticated'>('loading');
+  const [authStatus, setAuthStatus] = useState<'loading' | 'unauthenticated' | 'authenticated' | 'forbidden'>('loading');
   const [currentUser, setCurrentUser] = useState<BlogAdminUserShape | null>(null);
   const [loginError, setLoginError] = useState('');
   const [loginForm, setLoginForm] = useState({ email: '', password: '' });
@@ -441,6 +235,32 @@ export function BlogDesignPage({ onNavigate }: Readonly<NavigateProp>) {
   const [showPassword, setShowPassword] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
   const [submitMessage, setSubmitMessage] = useState('');
+  const [publishedSlug, setPublishedSlug] = useState('');
+
+  const applySession = (user: {
+    name: string;
+    email: string;
+    role: 'super-admin' | 'team-member';
+    collectionPermissions?: Array<{ collection: string; access: 'read' | 'write' }>;
+  }) => {
+    if (!canWriteBlog(user)) {
+      setCurrentUser({
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        collectionPermissions: user.collectionPermissions,
+      });
+      setAuthStatus('forbidden');
+      return;
+    }
+    setCurrentUser({
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      collectionPermissions: user.collectionPermissions,
+    });
+    setAuthStatus('authenticated');
+  };
 
   useEffect(() => {
     const bootstrap = async () => {
@@ -452,8 +272,7 @@ export function BlogDesignPage({ onNavigate }: Readonly<NavigateProp>) {
       try {
         const me = await authAPI.me();
         if (me.success && me.data && (me.data.role === 'super-admin' || me.data.role === 'team-member')) {
-          setCurrentUser({ name: me.data.name, email: me.data.email, role: me.data.role });
-          setAuthStatus('authenticated');
+          applySession(me.data);
         } else {
           clearStoredAdminToken();
           setAuthStatus('unauthenticated');
@@ -485,12 +304,7 @@ export function BlogDesignPage({ onNavigate }: Readonly<NavigateProp>) {
         return;
       }
       setStoredAdminToken(res.data.token);
-      setCurrentUser({
-        name: res.data.user.name,
-        email: res.data.user.email,
-        role: res.data.user.role,
-      });
-      setAuthStatus('authenticated');
+      applySession(res.data.user);
       setLoginForm({ email: '', password: '' });
     } catch (e) {
       setLoginError(e instanceof Error ? e.message : 'Unable to log in');
@@ -518,6 +332,17 @@ export function BlogDesignPage({ onNavigate }: Readonly<NavigateProp>) {
   const getInputValue = (id: string) => {
     const element = document.getElementById(id) as HTMLInputElement | null;
     return element?.value?.trim() || '';
+  };
+
+  const clearBlogForm = () => {
+    ['blog-title', 'blog-subtitle', 'blog-slug'].forEach((id) => {
+      const el = document.getElementById(id) as HTMLInputElement | null;
+      if (el) el.value = '';
+    });
+    ['blog-body', 'blog-faq'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = '';
+    });
   };
 
   const handleSubmitForm = async () => {
@@ -551,9 +376,11 @@ export function BlogDesignPage({ onNavigate }: Readonly<NavigateProp>) {
         throw new Error(result.error || 'Failed to save blog post');
       }
 
+      const savedSlug = payload.slug;
+      setPublishedSlug(savedSlug);
       setSubmitStatus('success');
-      setSubmitMessage('Blog post saved successfully.');
-      globalThis.alert('Blog post stored.');
+      setSubmitMessage('Blog post published. It is now visible on the public Blog page.');
+      clearBlogForm();
     } catch (e) {
       setSubmitStatus('error');
       setSubmitMessage(e instanceof Error ? e.message : 'Failed to save blog post.');
@@ -587,10 +414,9 @@ export function BlogDesignPage({ onNavigate }: Readonly<NavigateProp>) {
             </div>
           </div>
 
-          <h1 className="mb-2 text-2xl font-extrabold text-gray-900">Blog Editor — Admin Sign In</h1>
+          <h1 className="mb-2 text-2xl font-extrabold text-gray-900">Blog Form — Admin Sign In</h1>
           <p className="mb-6 text-sm text-gray-500">
-            Same credentials as the Admin Panel (super admin or team member). Public blog reading stays open; only
-            creating posts requires this sign-in.
+            Sign in with your internal-tss admin account. Posts you publish appear on the public Blog page for everyone to read.
           </p>
 
           {loginError && (
@@ -646,9 +472,31 @@ export function BlogDesignPage({ onNavigate }: Readonly<NavigateProp>) {
               disabled={loginSubmitting}
               className="w-full rounded-xl bg-gradient-to-r from-primary-600 to-primary-700 px-4 py-3 text-sm font-bold text-white shadow-lg transition hover:from-primary-700 hover:to-primary-800 disabled:opacity-60"
             >
-              {loginSubmitting ? 'Signing in…' : 'Sign In'}
+              {loginSubmitting ? 'Signing in...' : 'Sign In'}
             </button>
           </form>
+        </div>
+      </div>
+    );
+  }
+
+  if (authStatus === 'forbidden') {
+    return (
+      <div className="max-w-lg mx-auto px-4 py-16 text-center">
+        <div className="rounded-3xl border border-amber-200 bg-amber-50 p-8">
+          <AlertTriangle className="mx-auto mb-4 h-10 w-10 text-amber-600" />
+          <h1 className="text-xl font-bold text-gray-900 mb-2">Blog Form access required</h1>
+          <p className="text-sm text-gray-600 mb-6">
+            Your account does not have <strong>write</strong> permission on the Blog collection. Ask a super admin to
+            grant Blog access in Team settings.
+          </p>
+          <button
+            type="button"
+            onClick={() => onNavigate('admin')}
+            className="rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-700"
+          >
+            ← Back to Admin
+          </button>
         </div>
       </div>
     );
@@ -665,15 +513,15 @@ export function BlogDesignPage({ onNavigate }: Readonly<NavigateProp>) {
         </button>
         <button
           type="button"
-          onClick={() => onNavigate('form-design')}
+          onClick={() => onNavigate('blog')}
           className="rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
         >
-          ← Card Form
+          View public blog
         </button>
       </div>
 
       <div className="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-sm">
-        <h1 className="text-xl font-bold text-gray-900 mb-2">Blog Post Form</h1>
+        <h1 className="text-xl font-bold text-gray-900 mb-2">Blog Form</h1>
         {currentUser && (
           <p className="mb-4 text-xs text-gray-500">
             Signed in as <span className="font-semibold text-gray-700">{currentUser.email}</span> ({currentUser.role})
@@ -744,6 +592,17 @@ export function BlogDesignPage({ onNavigate }: Readonly<NavigateProp>) {
               {submitMessage || (submitStatus === 'saving' ? 'Saving...' : '')}
             </p>
           )}
+          {submitStatus === 'success' && publishedSlug ? (
+            <div className="flex justify-center pt-2">
+              <button
+                type="button"
+                onClick={() => onNavigate('blog', publishedSlug)}
+                className="rounded-xl border border-primary-200 bg-primary-50 px-5 py-2.5 text-sm font-semibold text-primary-700 hover:bg-primary-100"
+              >
+                View post on public blog
+              </button>
+            </div>
+          ) : null}
         </div>
       </div>
     </div>

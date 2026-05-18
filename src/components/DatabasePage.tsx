@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -25,6 +25,21 @@ import {
   setStoredAdminToken,
 } from '../services/api';
 import { canWriteCollection, type CollectionPermission } from '../utils/collectionPermissions';
+import {
+  BlogFormEditor,
+  blogFormToPayload,
+  blogFormValuesFromDoc,
+  emptyBlogFormValues,
+  readBlogFormValues,
+  type BlogFormValues,
+} from './BlogFormEditor';
+import {
+  CreditCardFormEditor,
+  creditCardFormValuesFromDoc,
+  emptyCreditCardFormValues,
+  type CreditCardFormEditorHandle,
+  type CreditCardFormValues,
+} from './CreditCardFormEditor';
 
 interface Props {
   onNavigate: (page: string, filter?: string) => void;
@@ -196,6 +211,12 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
   const [editorMode, setEditorMode] = useState<'closed' | 'create' | 'edit'>('closed');
   const [editorId, setEditorId] = useState<string>('');
   const [editorJson, setEditorJson] = useState<string>('');
+  const [blogFormKey, setBlogFormKey] = useState('');
+  const [blogFormInitial, setBlogFormInitial] = useState<BlogFormValues>(emptyBlogFormValues);
+  const [cardFormKey, setCardFormKey] = useState('');
+  const [cardFormInitial, setCardFormInitial] = useState<CreditCardFormValues>(emptyCreditCardFormValues);
+  const [cardFormBaseDoc, setCardFormBaseDoc] = useState<Record<string, unknown> | null>(null);
+  const cardFormRef = useRef<CreditCardFormEditorHandle>(null);
   const [editorError, setEditorError] = useState<string>('');
   const [editorSaving, setEditorSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string>('');
@@ -441,7 +462,24 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
     setEditorMode('create');
     setEditorId('');
     setEditorError('');
-    setEditorJson(buildSampleForCollection(selectedCollection));
+    if (selectedCollection === 'Blog') {
+      setBlogFormInitial(emptyBlogFormValues());
+      setBlogFormKey(`create-${Date.now()}`);
+      setCardFormKey('');
+      setCardFormBaseDoc(null);
+      setEditorJson('');
+    } else if (selectedCollection === 'CreditCardListing') {
+      setBlogFormKey('');
+      setCardFormInitial(emptyCreditCardFormValues());
+      setCardFormBaseDoc(null);
+      setCardFormKey(`create-${Date.now()}`);
+      setEditorJson('');
+    } else {
+      setBlogFormKey('');
+      setCardFormKey('');
+      setCardFormBaseDoc(null);
+      setEditorJson(buildSampleForCollection(selectedCollection));
+    }
   };
 
   const openEditEditor = async (id: string) => {
@@ -449,15 +487,48 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
     setEditorMode('edit');
     setEditorId(id);
     setEditorError('');
-    setEditorJson('Loading...');
+    if (selectedCollection === 'Blog') {
+      setBlogFormKey('');
+      setCardFormKey('');
+      setEditorJson('');
+    } else if (selectedCollection === 'CreditCardListing') {
+      setBlogFormKey('');
+      setCardFormKey('');
+      setEditorJson('');
+    } else {
+      setBlogFormKey('');
+      setCardFormKey('');
+      setEditorJson('Loading...');
+    }
     try {
       const doc = await fetchDocument(selectedCollection, id);
-      const clone = { ...doc } as Record<string, unknown>;
-      delete clone._id;
-      delete (clone as { __v?: unknown }).__v;
-      setEditorJson(JSON.stringify(clone, null, 2));
+      if (selectedCollection === 'Blog') {
+        setBlogFormInitial(blogFormValuesFromDoc(doc));
+        setBlogFormKey(`edit-${id}`);
+      } else if (selectedCollection === 'CreditCardListing') {
+        const clone = { ...doc } as Record<string, unknown>;
+        delete clone._id;
+        delete (clone as { __v?: unknown }).__v;
+        setCardFormBaseDoc(clone);
+        setCardFormInitial(creditCardFormValuesFromDoc(doc));
+        setCardFormKey(`edit-${id}`);
+      } else {
+        const clone = { ...doc } as Record<string, unknown>;
+        delete clone._id;
+        delete (clone as { __v?: unknown }).__v;
+        setEditorJson(JSON.stringify(clone, null, 2));
+      }
     } catch (e) {
-      setEditorJson('{\n  \n}');
+      if (selectedCollection === 'Blog') {
+        setBlogFormInitial(emptyBlogFormValues());
+        setBlogFormKey(`edit-error-${id}`);
+      } else if (selectedCollection === 'CreditCardListing') {
+        setCardFormInitial(emptyCreditCardFormValues());
+        setCardFormBaseDoc(null);
+        setCardFormKey(`edit-error-${id}`);
+      } else {
+        setEditorJson('{\n  \n}');
+      }
       setEditorError(e instanceof Error ? e.message : 'Failed to load document');
     }
   };
@@ -467,6 +538,11 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
     setEditorMode('closed');
     setEditorId('');
     setEditorJson('');
+    setBlogFormKey('');
+    setBlogFormInitial(emptyBlogFormValues());
+    setCardFormKey('');
+    setCardFormInitial(emptyCreditCardFormValues());
+    setCardFormBaseDoc(null);
     setEditorError('');
   };
 
@@ -476,14 +552,32 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
     setEditorError('');
     try {
       let parsed: Record<string, unknown>;
-      try {
-        const raw = JSON.parse(editorJson);
-        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-          throw new Error('JSON must be an object');
+      if (selectedCollection === 'Blog') {
+        const values = readBlogFormValues('db-blog');
+        if (!values.slug.trim()) {
+          throw new Error('URL slug is required');
         }
-        parsed = raw as Record<string, unknown>;
-      } catch (jsonErr) {
-        throw new Error(`Invalid JSON: ${jsonErr instanceof Error ? jsonErr.message : 'parse error'}`);
+        if (!values.title.trim()) {
+          throw new Error('Title is required');
+        }
+        parsed = blogFormToPayload(values);
+      } else if (selectedCollection === 'CreditCardListing') {
+        const validationError = cardFormRef.current?.validate();
+        if (validationError) {
+          throw new Error(validationError);
+        }
+        parsed =
+          cardFormRef.current?.getPayload(editorMode === 'edit' ? cardFormBaseDoc ?? undefined : undefined) ?? {};
+      } else {
+        try {
+          const raw = JSON.parse(editorJson);
+          if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+            throw new Error('JSON must be an object');
+          }
+          parsed = raw as Record<string, unknown>;
+        } catch (jsonErr) {
+          throw new Error(`Invalid JSON: ${jsonErr instanceof Error ? jsonErr.message : 'parse error'}`);
+        }
       }
       delete (parsed as { _id?: unknown })._id;
 
@@ -497,6 +591,11 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
       setEditorMode('closed');
       setEditorId('');
       setEditorJson('');
+      setBlogFormKey('');
+      setBlogFormInitial(emptyBlogFormValues());
+      setCardFormKey('');
+      setCardFormInitial(emptyCreditCardFormValues());
+      setCardFormBaseDoc(null);
     } catch (e) {
       setEditorError(e instanceof Error ? e.message : 'Failed to save document');
     } finally {
@@ -504,6 +603,8 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
     }
   };
 
+  const isBlogEditor = selectedCollection === 'Blog' && editorMode !== 'closed';
+  const isCardEditor = selectedCollection === 'CreditCardListing' && editorMode !== 'closed';
   const handleDelete = async (id: string) => {
     if (!selectedCollection || !id) return;
     const ok = globalThis.confirm(`Delete this document from "${selectedCollection}"? This cannot be undone.`);
@@ -703,18 +804,7 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
             <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-primary-50 px-3 py-1 text-xs font-bold uppercase tracking-wide text-primary-700">
               <Database className="h-3.5 w-3.5" /> Database Browser
             </div>
-            <h1 className="text-2xl font-extrabold text-gray-900 md:text-4xl">MongoDB Overview</h1>
-            <p className="mt-2 max-w-2xl text-sm text-gray-600">
-              Browse MongoDB collections your account can access. Read-only or read & write depends on permissions set
-              by the super admin in Team settings.
-            </p>
-            {overview && (
-              <p className="mt-3 text-xs text-gray-500">
-                <span className="font-semibold text-gray-700">Database:</span> {overview.database}
-                <span className="mx-2 text-gray-300">|</span>
-                <span className="font-semibold text-gray-700">Host:</span> {overview.host}
-              </p>
-            )}
+            <h1 className="text-2xl font-extrabold text-gray-900 md:text-4xl">CCH Listing</h1>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -960,7 +1050,17 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
             <div className="flex items-start justify-between gap-4 border-b border-gray-100 p-5">
               <div>
                 <h3 className="text-lg font-bold text-gray-900">
-                  {editorMode === 'create' ? 'Add document' : 'Edit document'}
+                  {isBlogEditor
+                    ? editorMode === 'create'
+                      ? 'Blog form — Add post'
+                      : 'Blog form — Edit post'
+                    : isCardEditor
+                      ? editorMode === 'create'
+                        ? 'Card form — Add listing'
+                        : 'Card form — Edit listing'
+                      : editorMode === 'create'
+                        ? 'Add document'
+                        : 'Edit document'}
                 </h3>
                 <p className="text-xs text-gray-500">
                   Collection: <span className="font-semibold text-gray-700">{selectedCollection}</span>
@@ -983,23 +1083,39 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
               </button>
             </div>
 
-            <div className="p-5">
-              <label htmlFor="db-editor-json" className="mb-1 block text-sm font-medium text-gray-700">
-                Document JSON
-              </label>
-              <p className="mb-2 text-xs text-gray-500">
-                Edit the fields below. <code className="rounded bg-gray-100 px-1.5 py-0.5">_id</code>,
-                <code className="ml-1 rounded bg-gray-100 px-1.5 py-0.5">__v</code> and
-                <code className="ml-1 rounded bg-gray-100 px-1.5 py-0.5">passwordHash</code> are managed by the server.
-              </p>
-              <textarea
-                id="db-editor-json"
-                value={editorJson}
-                onChange={(e) => setEditorJson(e.target.value)}
-                spellCheck={false}
-                rows={18}
-                className="w-full rounded-xl border border-gray-200 bg-gray-50 p-4 font-mono text-xs text-gray-800 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
-              />
+            <div className="max-h-[min(70vh,640px)] overflow-y-auto p-5">
+              {isBlogEditor ? (
+                blogFormKey ? (
+                  <BlogFormEditor idPrefix="db-blog" formKey={blogFormKey} initialValues={blogFormInitial} />
+                ) : (
+                  <p className="text-sm text-gray-500">Loading blog form...</p>
+                )
+              ) : isCardEditor ? (
+                cardFormKey ? (
+                  <CreditCardFormEditor ref={cardFormRef} formKey={cardFormKey} initialValues={cardFormInitial} />
+                ) : (
+                  <p className="text-sm text-gray-500">Loading card form...</p>
+                )
+              ) : (
+                <>
+                  <label htmlFor="db-editor-json" className="mb-1 block text-sm font-medium text-gray-700">
+                    Document JSON
+                  </label>
+                  <p className="mb-2 text-xs text-gray-500">
+                    Edit the fields below. <code className="rounded bg-gray-100 px-1.5 py-0.5">_id</code>,
+                    <code className="ml-1 rounded bg-gray-100 px-1.5 py-0.5">__v</code> and
+                    <code className="ml-1 rounded bg-gray-100 px-1.5 py-0.5">passwordHash</code> are managed by the server.
+                  </p>
+                  <textarea
+                    id="db-editor-json"
+                    value={editorJson}
+                    onChange={(e) => setEditorJson(e.target.value)}
+                    spellCheck={false}
+                    rows={18}
+                    className="w-full rounded-xl border border-gray-200 bg-gray-50 p-4 font-mono text-xs text-gray-800 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+                  />
+                </>
+              )}
               {editorError && (
                 <div className="mt-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
                   <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" />

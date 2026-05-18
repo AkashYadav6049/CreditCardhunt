@@ -16,6 +16,7 @@ import {
   Trash2,
   Users,
   X,
+  FileText,
 } from 'lucide-react';
 import { authAPI, cardsAPI, clearStoredAdminToken, getStoredAdminToken, setStoredAdminToken, teamAPI } from '../services/api';
 import { CreditCard as CreditCardType } from '../data/creditCards';
@@ -24,6 +25,7 @@ import {
   type CollectionAccessLevel,
   type CollectionPermission,
   canManageCards,
+  canWriteBlog,
   emptyPermissionMap,
   formatPermissionSummary,
   hasDatabaseAccess,
@@ -209,6 +211,7 @@ export default function AdminPanel({ onNavigate }: AdminPanelProps = {}) {
 
   const isSuperAdmin = currentUser?.role === 'super-admin';
   const userCanManageCards = currentUser ? canManageCards(currentUser) : false;
+  const userCanWriteBlog = currentUser ? canWriteBlog(currentUser) : false;
   const userHasDatabaseAccess = currentUser ? hasDatabaseAccess(currentUser) : false;
 
   useEffect(() => {
@@ -662,6 +665,14 @@ export default function AdminPanel({ onNavigate }: AdminPanelProps = {}) {
               <p className="text-xs uppercase tracking-wide text-gray-400">Role</p>
               <p className="font-semibold capitalize text-gray-900">{currentUser?.role.replace('-', ' ')}</p>
             </div>
+            {onNavigate && userCanWriteBlog && (
+              <button
+                onClick={() => onNavigate('blog-design')}
+                className="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-4 py-3 text-sm font-semibold text-white shadow transition hover:bg-primary-700"
+              >
+                <FileText className="h-4 w-4" /> Blog Form
+              </button>
+            )}
             {onNavigate && userHasDatabaseAccess && (
               <button
                 onClick={() => onNavigate('database')}

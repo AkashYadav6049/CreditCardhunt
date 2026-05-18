@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ChevronDown, Menu, Search, X } from 'lucide-react';
-import cchLogo from '../assets/cch-logo.png';
+import cchLogoNavbar from '../assets/cch-logo-navbar.png';
 
 interface HeaderProps {
   onNavigate: (page: string, filter?: string) => void;
@@ -46,10 +46,12 @@ export default function Header({ onNavigate, currentPage }: HeaderProps) {
       <nav className="max-w-7xl mx-auto px-4 py-3">
         <div className="flex items-center justify-between">
           {/* Logo */}
-          <button onClick={() => onNavigate('home')} className="flex items-center gap-2 group">
-            <div className="w-10 h-10 rounded-xl overflow-hidden shadow-lg group-hover:shadow-xl transition-shadow bg-white">
-              <img src={cchLogo} alt="CreditCardHunt logo" className="w-full h-full object-cover" />
-            </div>
+          <button onClick={() => onNavigate('home')} className="flex items-center gap-2.5 group">
+            <img
+              src={cchLogoNavbar}
+              alt="CreditCardHunt logo"
+              className="h-11 w-auto object-contain shrink-0"
+            />
             <div>
               <h1 className="text-xl font-extrabold text-gray-900 leading-tight font-[var(--font-heading)]">
                 Credit<span className="text-primary-600">Card</span><span className="text-gray-900">Hunt</span>
