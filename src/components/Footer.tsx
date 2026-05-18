@@ -109,11 +109,15 @@ export default function Footer({ onNavigate }: Readonly<FooterProps>) {
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-8">
           {/* Brand */}
           <div className="col-span-2 md:col-span-4 lg:col-span-1">
-            <button onClick={() => onNavigate('home')} className="flex items-center gap-2 mb-4 group">
-              <div className="w-9 h-9 rounded-xl overflow-hidden bg-white flex items-center justify-center">
-                <img src={cchLogo} alt="CreditCardHunt logo" className="w-full h-full object-cover" />
-              </div>
-              <span className="text-lg font-bold text-white group-hover:text-primary-300 transition-colors">Credit<span className="text-primary-300">Card</span>Hunt<span className="text-gray-500 text-sm">.in</span></span>
+            <button onClick={() => onNavigate('home')} className="flex items-center gap-3 mb-4 group text-left">
+              <img
+                src={cchLogo}
+                alt="Credit Card Hunt (CCH) logo"
+                className="h-14 w-auto object-contain drop-shadow-lg group-hover:scale-105 transition-transform"
+              />
+              <span className="text-lg font-bold text-white group-hover:text-primary-300 transition-colors">
+                Credit<span className="text-primary-300">Card</span>Hunt<span className="text-gray-500 text-sm">.in</span>
+              </span>
             </button>
             <p className="text-sm text-gray-400 mb-4 leading-relaxed">
               India's most trusted credit card directory. Compare 200+ cards from 30+ banks. Make smarter financial decisions.
