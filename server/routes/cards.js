@@ -14,8 +14,11 @@ router.get('/', async (req, res) => {
       trending,
       search,
       sortBy = 'featured',
-      limit = 100,
+      limit = 200,
     } = req.query;
+
+    const parsedLimit = parseInt(limit, 10);
+    const safeLimit = Number.isFinite(parsedLimit) ? Math.min(Math.max(parsedLimit, 1), 500) : 200;
 
     let query = { active: true };
 
@@ -51,11 +54,15 @@ router.get('/', async (req, res) => {
         sort.rating = -1;
     }
 
-    const cards = await Card.find(query).sort(sort).limit(parseInt(limit, 10));
+    const [cards, total] = await Promise.all([
+      Card.find(query).sort(sort).limit(safeLimit),
+      Card.countDocuments(query),
+    ]);
 
     res.json({
       success: true,
       count: cards.length,
+      total,
       data: cards,
     });
   } catch (error) {

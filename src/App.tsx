@@ -149,6 +149,7 @@ export default function App() {
   const handleSearch = useCallback((query: string) => {
     setCurrentPage('cards');
     setFilter(query);
+    window.history.pushState({}, '', getPathForPage('cards', query));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 

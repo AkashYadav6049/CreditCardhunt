@@ -17,7 +17,7 @@ export function useCards() {
 
       // Fetch all data in parallel
       const [cardsRes, categoriesRes, banksRes] = await Promise.all([
-        cardsAPI.getAll({ limit: 200 }),
+        cardsAPI.getAll({ limit: 500 }),
         categoriesAPI.getAll(),
         banksAPI.getAll(),
       ]);

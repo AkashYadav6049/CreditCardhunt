@@ -80,7 +80,7 @@ export default function Header({ onNavigate, currentPage }: HeaderProps) {
               {showCategories && (
                 <div className="absolute top-full left-0 mt-1 w-56 bg-white rounded-xl shadow-xl border border-gray-100 py-2 animate-fade-in-up z-50">
                   <button
-                    onClick={() => { onNavigate('cards'); setShowCategories(false); }}
+                    onClick={() => { onNavigate('cards', ''); setShowCategories(false); }}
                     className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-primary-50 hover:text-primary-700 font-medium"
                   >
                     🔍 All Credit Cards
@@ -184,7 +184,7 @@ export default function Header({ onNavigate, currentPage }: HeaderProps) {
           <div className="lg:hidden mt-4 pb-4 border-t border-gray-100 pt-4 animate-fade-in-up">
             <div className="flex flex-col gap-1">
               <button onClick={() => { onNavigate('home'); setMobileOpen(false); }} className="text-left px-4 py-3 rounded-lg text-gray-700 hover:bg-gray-50 font-medium">Home</button>
-              <button onClick={() => { onNavigate('cards'); setMobileOpen(false); }} className="text-left px-4 py-3 rounded-lg text-gray-700 hover:bg-gray-50 font-medium">All Credit Cards</button>
+              <button onClick={() => { onNavigate('cards', ''); setMobileOpen(false); }} className="text-left px-4 py-3 rounded-lg text-gray-700 hover:bg-gray-50 font-medium">All Credit Cards</button>
               <div className="pl-4">
                 {categories.map(cat => (
                   <button

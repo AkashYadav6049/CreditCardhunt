@@ -1,6 +1,8 @@
 import { useState, useMemo, useEffect } from 'react';
-import { Filter, SlidersHorizontal, X, ChevronDown, Search } from 'lucide-react';
-import { creditCards, CreditCard } from '../data/creditCards';
+import { Filter, SlidersHorizontal, X, ChevronDown, Search, Loader2 } from 'lucide-react';
+import { creditCards as staticCreditCards, CreditCard } from '../data/creditCards';
+import { cardsAPI } from '../services/api';
+import { normalizeApiCard } from '../utils/normalizeCard';
 import CreditCardCard from './CreditCardCard';
 
 interface Props {
@@ -11,6 +13,10 @@ interface Props {
 
 export default function CardsListPage({ initialFilter, onViewDetails, onNavigate }: Props) {
   const currentYear = new Date().getFullYear();
+  const [allCards, setAllCards] = useState<CreditCard[]>([]);
+  const [totalInDb, setTotalInDb] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState(initialFilter || '');
   const [selectedBank, setSelectedBank] = useState<string>('all');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -20,16 +26,56 @@ export default function CardsListPage({ initialFilter, onViewDetails, onNavigate
   const [showFilters, setShowFilters] = useState(false);
 
   useEffect(() => {
-    setSearchQuery(initialFilter || '');
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      setLoadError(null);
+      try {
+        const response = await cardsAPI.getAll({ limit: 500 });
+        if (cancelled) return;
+        if (response.success && response.data) {
+          setAllCards(response.data.map((c) => normalizeApiCard(c as Record<string, unknown>)));
+          const total = (response as { total?: number }).total;
+          setTotalInDb(typeof total === 'number' ? total : response.data.length);
+        } else {
+          setAllCards(staticCreditCards);
+          setTotalInDb(staticCreditCards.length);
+          setLoadError(response.error || 'Could not load cards from database');
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setAllCards(staticCreditCards);
+          setTotalInDb(staticCreditCards.length);
+          setLoadError(err instanceof Error ? err.message : 'Failed to load cards');
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (initialFilter) {
+      setSearchQuery(initialFilter);
+    } else {
+      setSearchQuery('');
+      setSelectedBank('all');
+      setSelectedCategory('all');
+      setSelectedTier('all');
+      setSelectedNetwork('all');
+    }
   }, [initialFilter]);
 
-  const banks = [...new Set(creditCards.map(c => c.bank))];
-  const categories = [...new Set(creditCards.flatMap(c => c.category))];
+  const banks = [...new Set(allCards.map((c) => c.bank))].sort();
+  const categories = [...new Set(allCards.flatMap((c) => c.category))].sort();
   const tiers = ['Entry', 'Mid-Range', 'Premium', 'Super Premium', 'Ultra Premium'];
   const networks = ['Visa', 'Mastercard', 'RuPay', 'Amex', 'Diners'];
 
   const filteredCards = useMemo(() => {
-    let cards = [...creditCards];
+    let cards = [...allCards];
 
     // Search
     if (searchQuery) {
@@ -70,7 +116,7 @@ export default function CardsListPage({ initialFilter, onViewDetails, onNavigate
     }
 
     return cards;
-  }, [searchQuery, selectedBank, selectedCategory, selectedTier, selectedNetwork, sortBy]);
+  }, [allCards, searchQuery, selectedBank, selectedCategory, selectedTier, selectedNetwork, sortBy]);
 
   const clearFilters = () => {
     setSearchQuery('');
@@ -99,11 +145,12 @@ export default function CardsListPage({ initialFilter, onViewDetails, onNavigate
         <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900 mb-2">
           {searchQuery
             ? `${searchQuery} Credit Cards in India`
-            : `Best Credit Cards in India ${currentYear}`
-          }
+            : `All Credit Cards in India ${currentYear}`}
         </h1>
         <p className="text-gray-600 text-sm md:text-base max-w-3xl">
-          Compare and find the best credit cards across all major Indian banks. Filter by category, bank, tier, and more to find your perfect match.
+          {searchQuery
+            ? 'Compare and find the best credit cards across all major Indian banks.'
+            : `Browse our full directory of ${totalInDb ?? allCards.length}+ credit cards from Indian banks. Filter by category, bank, tier, and more.`}
         </p>
       </header>
 
@@ -196,8 +243,23 @@ export default function CardsListPage({ initialFilter, onViewDetails, onNavigate
       {/* Results Count */}
       <div className="flex items-center justify-between mb-6">
         <p className="text-sm text-gray-500">
-          Showing <strong className="text-gray-800">{filteredCards.length}</strong> credit cards
-          {searchQuery && <span> for "<strong className="text-primary-600">{searchQuery}</strong>"</span>}
+          {loading ? (
+            'Loading credit cards…'
+          ) : (
+            <>
+              Showing <strong className="text-gray-800">{filteredCards.length}</strong>
+              {totalInDb != null && filteredCards.length !== totalInDb && (
+                <> of <strong className="text-gray-800">{totalInDb}</strong></>
+              )}{' '}
+              credit cards
+              {searchQuery && (
+                <span>
+                  {' '}
+                  for "<strong className="text-primary-600">{searchQuery}</strong>"
+                </span>
+              )}
+            </>
+          )}
         </p>
         {activeFilterCount > 0 && (
           <div className="flex items-center gap-2 flex-wrap">
@@ -217,8 +279,19 @@ export default function CardsListPage({ initialFilter, onViewDetails, onNavigate
         )}
       </div>
 
+      {loadError && !loading && (
+        <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 mb-6" role="status">
+          {loadError} — showing cached listings. Start the API server for live database data.
+        </p>
+      )}
+
       {/* Cards Grid */}
-      {filteredCards.length > 0 ? (
+      {loading ? (
+        <div className="flex flex-col items-center justify-center py-20 text-gray-500">
+          <Loader2 className="w-10 h-10 animate-spin text-primary-600 mb-3" />
+          <p className="text-sm">Loading all credit cards from database…</p>
+        </div>
+      ) : filteredCards.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredCards.map(card => (
             <CreditCardCard key={card.id} card={card} onViewDetails={onViewDetails} />
