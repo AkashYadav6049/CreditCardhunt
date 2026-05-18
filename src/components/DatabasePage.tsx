@@ -24,6 +24,7 @@ import {
   getStoredAdminToken,
   setStoredAdminToken,
 } from '../services/api';
+import { canWriteCollection, type CollectionPermission } from '../utils/collectionPermissions';
 
 interface Props {
   onNavigate: (page: string, filter?: string) => void;
@@ -53,6 +54,7 @@ interface AdminUserShape {
   name: string;
   email: string;
   role: 'super-admin' | 'team-member';
+  collectionPermissions?: CollectionPermission[];
 }
 
 function authHeaders(): HeadersInit {
@@ -178,6 +180,7 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
   const [showPassword, setShowPassword] = useState(false);
   const [forbiddenMeta, setForbiddenMeta] = useState<{ envConfigured: boolean } | null>(null);
   const [apiHint, setApiHint] = useState('');
+  const [sessionPermissions, setSessionPermissions] = useState<CollectionPermission[]>([]);
 
   const [overview, setOverview] = useState<OverviewData | null>(null);
   const [overviewError, setOverviewError] = useState('');
@@ -221,7 +224,12 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
           return;
         }
         if (me.success && me.data) {
-          const user = { name: me.data.name, email: me.data.email, role: me.data.role };
+          const user = {
+            name: me.data.name,
+            email: me.data.email,
+            role: me.data.role,
+            collectionPermissions: me.data.collectionPermissions,
+          };
           const acc = await authAPI.databaseBrowserAccess();
           if (cancelled) return;
           if ('networkFailure' in acc && acc.networkFailure) {
@@ -233,6 +241,7 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
           if (acc.success && acc.data?.allowed) {
             setForbiddenMeta(null);
             setApiHint('');
+            setSessionPermissions(acc.data.collections || me.data.collectionPermissions || []);
             setAuthStatus('authenticated');
           } else if (acc.success) {
             setForbiddenMeta({ envConfigured: acc.data.envConfigured });
@@ -327,7 +336,12 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
         return;
       }
       setStoredAdminToken(res.data.token);
-      const user = { name: res.data.user.name, email: res.data.user.email, role: res.data.user.role };
+      const user = {
+        name: res.data.user.name,
+        email: res.data.user.email,
+        role: res.data.user.role,
+        collectionPermissions: res.data.user.collectionPermissions,
+      };
       setCurrentUser(user);
       const acc = await authAPI.databaseBrowserAccess();
       if ('networkFailure' in acc && acc.networkFailure) {
@@ -341,6 +355,7 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
       if (acc.success && acc.data?.allowed) {
         setForbiddenMeta(null);
         setApiHint('');
+        setSessionPermissions(acc.data.collections || res.data.user.collectionPermissions || []);
         setAuthStatus('authenticated');
       } else if (acc.success) {
         setForbiddenMeta({ envConfigured: acc.data.envConfigured });
@@ -515,6 +530,11 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
     return pickColumns(docsData.collection, docsData.docs);
   }, [docsData]);
 
+  const selectedCollectionWrite = useMemo(
+    () => canWriteCollection(sessionPermissions, selectedCollection, currentUser?.role),
+    [sessionPermissions, selectedCollection, currentUser?.role]
+  );
+
   if (authStatus === 'loading') {
     return (
       <div className="max-w-7xl mx-auto px-4 py-20 text-center">
@@ -547,12 +567,8 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
             </p>
           ) : (
             <p className="mb-4 text-sm text-gray-700">
-              Only the bootstrap account whose email matches{' '}
-              <code className="rounded bg-white/80 px-1.5 py-0.5 text-xs">SUPER_ADMIN_EMAIL</code> in{' '}
-              <code className="rounded bg-white/80 px-1.5 py-0.5 text-xs">server/.env</code> may open this page. Use that
-              email and the password stored for that user (created with{' '}
-              <code className="rounded bg-white/80 px-1.5 py-0.5 text-xs">SUPER_ADMIN_PASSWORD</code> on first server
-              start). Other admins and team members cannot access raw collections here.
+              Your account does not have access to any MongoDB collections. Ask the super admin to assign collection
+              permissions in Admin → Team when creating or editing your user.
             </p>
           )}
           {currentUser && (
@@ -689,8 +705,8 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
             </div>
             <h1 className="text-2xl font-extrabold text-gray-900 md:text-4xl">MongoDB Overview</h1>
             <p className="mt-2 max-w-2xl text-sm text-gray-600">
-              Read-only view of every collection in your database. Use this to verify that submissions from the
-              site (cards, blog, WhatsApp subscribers) have been stored.
+              Browse MongoDB collections your account can access. Read-only or read & write depends on permissions set
+              by the super admin in Team settings.
             </p>
             {overview && (
               <p className="mt-3 text-xs text-gray-500">
@@ -749,6 +765,10 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {overview.collections.map((col) => {
               const isSelected = selectedCollection === col.name;
+              const access =
+                currentUser?.role === 'super-admin'
+                  ? 'write'
+                  : sessionPermissions.find((p) => p.collection === col.name)?.access;
               return (
                 <button
                   key={col.name}
@@ -760,7 +780,10 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
                 >
                   <p className="text-xs font-medium uppercase tracking-wide text-gray-400">Collection</p>
                   <p className="mt-1 truncate text-lg font-bold text-gray-900">{col.name}</p>
-                  <p className="mt-3 text-xs text-gray-500">Documents</p>
+                  <p className="mt-2 text-[10px] font-semibold uppercase tracking-wide text-primary-700">
+                    {access === 'write' ? 'Read & write' : 'Read only'}
+                  </p>
+                  <p className="mt-2 text-xs text-gray-500">Documents</p>
                   <p className="text-2xl font-extrabold text-primary-700">{col.count.toLocaleString()}</p>
                 </button>
               );
@@ -812,13 +835,15 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
                   Reset
                 </button>
               </form>
-              <button
-                type="button"
-                onClick={openCreateEditor}
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow transition hover:bg-emerald-700"
-              >
-                <Plus className="h-4 w-4" /> Add document
-              </button>
+              {selectedCollectionWrite && (
+                <button
+                  type="button"
+                  onClick={openCreateEditor}
+                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow transition hover:bg-emerald-700"
+                >
+                  <Plus className="h-4 w-4" /> Add document
+                </button>
+              )}
             </div>
           </div>
 
@@ -864,25 +889,29 @@ export default function DatabasePage({ onNavigate }: Readonly<Props>) {
                             </td>
                           ))}
                           <td className="px-4 py-3 text-right">
-                            <div className="flex justify-end gap-2">
-                              <button
-                                type="button"
-                                onClick={() => openEditEditor(id)}
-                                title="Edit"
-                                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 text-gray-600 transition hover:border-primary-200 hover:bg-primary-50 hover:text-primary-700"
-                              >
-                                <PencilLine className="h-4 w-4" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDelete(id)}
-                                disabled={isDeleting}
-                                title="Delete"
-                                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 text-red-600 transition hover:bg-red-50 disabled:opacity-50"
-                              >
-                                {isDeleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                              </button>
-                            </div>
+                            {selectedCollectionWrite ? (
+                              <div className="flex justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => openEditEditor(id)}
+                                  title="Edit"
+                                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 text-gray-600 transition hover:border-primary-200 hover:bg-primary-50 hover:text-primary-700"
+                                >
+                                  <PencilLine className="h-4 w-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDelete(id)}
+                                  disabled={isDeleting}
+                                  title="Delete"
+                                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                                >
+                                  {isDeleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                                </button>
+                              </div>
+                            ) : (
+                              <span className="text-xs text-gray-400">Read only</span>
+                            )}
                           </td>
                         </tr>
                       );

@@ -1,7 +1,8 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const { ObjectId } = require('mongodb');
-const { requireAuth, requireRole, requireBootstrapSuperAdminEmail } = require('../middleware/auth');
+const { requireAuth } = require('../middleware/auth');
+const { canReadCollection, canWriteCollection, ASSIGNABLE_COLLECTIONS } = require('../lib/collectionPermissions');
 
 const router = express.Router();
 
@@ -56,7 +57,11 @@ async function assertCollectionExists(db, name, res) {
   return true;
 }
 
-router.use(requireAuth, requireRole('super-admin'), requireBootstrapSuperAdminEmail);
+router.use(requireAuth);
+
+router.get('/assignable-collections', (req, res) => {
+  res.json({ success: true, data: ASSIGNABLE_COLLECTIONS });
+});
 
 router.get('/overview', async (req, res) => {
   try {
@@ -77,12 +82,14 @@ router.get('/overview', async (req, res) => {
 
     data.sort((a, b) => a.name.localeCompare(b.name));
 
+    const allowedCollections = data.filter((c) => canReadCollection(req.admin, c.name));
+
     res.json({
       success: true,
       data: {
         database: db.databaseName,
         host: mongoose.connection.host,
-        collections: data,
+        collections: allowedCollections,
       },
     });
   } catch (error) {
@@ -97,6 +104,9 @@ router.get('/collection/:name', async (req, res) => {
 
     const name = String(req.params.name || '').trim();
     if (!(await assertCollectionExists(db, name, res))) return;
+    if (!canReadCollection(req.admin, name)) {
+      return res.status(403).json({ success: false, error: `No read access to "${name}"` });
+    }
 
     const limit = Math.max(1, Math.min(200, Number(req.query.limit) || 25));
     const page = Math.max(1, Number(req.query.page) || 1);
@@ -154,6 +164,9 @@ router.get('/collection/:name/:id', async (req, res) => {
 
     const name = String(req.params.name || '').trim();
     if (!(await assertCollectionExists(db, name, res))) return;
+    if (!canReadCollection(req.admin, name)) {
+      return res.status(403).json({ success: false, error: `No read access to "${name}"` });
+    }
 
     const oid = tryObjectId(req.params.id);
     if (!oid) return res.status(400).json({ success: false, error: 'Invalid document id' });
@@ -174,6 +187,9 @@ router.post('/collection/:name', async (req, res) => {
 
     const name = String(req.params.name || '').trim();
     if (!(await assertCollectionExists(db, name, res))) return;
+    if (!canWriteCollection(req.admin, name)) {
+      return res.status(403).json({ success: false, error: `No write access to "${name}"` });
+    }
 
     const payload = sanitizePayload(req.body);
     if (!payload || Object.keys(payload).length === 0) {
@@ -202,6 +218,9 @@ router.patch('/collection/:name/:id', async (req, res) => {
 
     const name = String(req.params.name || '').trim();
     if (!(await assertCollectionExists(db, name, res))) return;
+    if (!canWriteCollection(req.admin, name)) {
+      return res.status(403).json({ success: false, error: `No write access to "${name}"` });
+    }
 
     const oid = tryObjectId(req.params.id);
     if (!oid) return res.status(400).json({ success: false, error: 'Invalid document id' });
@@ -238,6 +257,9 @@ router.delete('/collection/:name/:id', async (req, res) => {
 
     const name = String(req.params.name || '').trim();
     if (!(await assertCollectionExists(db, name, res))) return;
+    if (!canWriteCollection(req.admin, name)) {
+      return res.status(403).json({ success: false, error: `No write access to "${name}"` });
+    }
 
     const oid = tryObjectId(req.params.id);
     if (!oid) return res.status(400).json({ success: false, error: 'Invalid document id' });

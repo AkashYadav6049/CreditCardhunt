@@ -7,6 +7,13 @@ const adminUserSchema = new mongoose.Schema(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true },
     role: { type: String, enum: ['super-admin', 'team-member'], required: true },
+    /** Per-collection access for team members: read | write */
+    collectionPermissions: [
+      {
+        collection: { type: String, required: true },
+        access: { type: String, enum: ['read', 'write'], required: true },
+      },
+    ],
     active: { type: Boolean, default: true },
     lastLogin: { type: Date },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'AdminUser' },

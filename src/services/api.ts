@@ -213,7 +213,11 @@ export const authAPI = {
       const response = await fetch(`${API_BASE_URL}/auth/database-browser-access`, {
         headers: getAuthHeaders(),
       });
-      return await parseResponseAsApiJson<{ allowed: boolean; envConfigured: boolean }>(response);
+      return await parseResponseAsApiJson<{
+        allowed: boolean;
+        envConfigured: boolean;
+        collections?: Array<{ collection: string; access: 'read' | 'write' }>;
+      }>(response);
     } catch (e) {
       return {
         success: false,
@@ -234,7 +238,13 @@ export const teamAPI = {
     return parseResponseAsApiJson<any[]>(response);
   },
 
-  create: async (payload: { name: string; email: string; password: string; role?: 'super-admin' | 'team-member' }) => {
+  create: async (payload: {
+    name: string;
+    email: string;
+    password: string;
+    role?: 'super-admin' | 'team-member';
+    collectionPermissions?: Array<{ collection: string; access: 'read' | 'write' }>;
+  }) => {
     const response = await fetch(`${API_BASE_URL}/admin/users`, {
       method: 'POST',
       headers: getAuthHeaders(),
@@ -244,7 +254,17 @@ export const teamAPI = {
     return parseResponseAsApiJson<any>(response);
   },
 
-  update: async (id: string, payload: { name?: string; email?: string; password?: string; role?: 'super-admin' | 'team-member'; active?: boolean }) => {
+  update: async (
+    id: string,
+    payload: {
+      name?: string;
+      email?: string;
+      password?: string;
+      role?: 'super-admin' | 'team-member';
+      active?: boolean;
+      collectionPermissions?: Array<{ collection: string; access: 'read' | 'write' }>;
+    }
+  ) => {
     const response = await fetch(`${API_BASE_URL}/admin/users/${id}`, {
       method: 'PUT',
       headers: getAuthHeaders(),

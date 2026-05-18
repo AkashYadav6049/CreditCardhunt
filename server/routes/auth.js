@@ -1,11 +1,13 @@
 const express = require('express');
 const AdminUser = require('../models/AdminUser');
-const { requireAuth, signAdminToken, getBootstrapSuperAdminEmail } = require('../middleware/auth');
+const { requireAuth, signAdminToken } = require('../middleware/auth');
+const { getPermissionsForClient, hasAnyDatabaseAccess } = require('../lib/collectionPermissions');
 
 const router = express.Router();
 
 function adminToPublicJson(admin) {
   if (!admin) return null;
+  const permissions = getPermissionsForClient(admin);
   return {
     _id: admin._id != null ? String(admin._id) : undefined,
     name: admin.name,
@@ -15,6 +17,9 @@ function adminToPublicJson(admin) {
     lastLogin: admin.lastLogin,
     createdAt: admin.createdAt,
     updatedAt: admin.updatedAt,
+    collectionPermissions: permissions.collections,
+    databaseAccess: permissions.databaseAccess,
+    canManageCards: permissions.canManageCards,
   };
 }
 
@@ -80,16 +85,17 @@ router.get('/me', requireAuth, async (req, res) => {
   }
 });
 
-/** Tells the SPA whether this session may use /database (bootstrap super admin from .env only). */
+/** Tells the SPA whether this session may use /database (collection permissions). */
 router.get('/database-browser-access', requireAuth, async (req, res) => {
-  const envEmail = getBootstrapSuperAdminEmail();
-  const envConfigured = Boolean(envEmail);
-  const admin = req.admin;
-  const isSuper = admin.role === 'super-admin';
-  const allowed = envConfigured && isSuper && admin.email.toLowerCase() === envEmail;
+  const allowed = hasAnyDatabaseAccess(req.admin);
+  const permissions = getPermissionsForClient(req.admin);
   return res.json({
     success: true,
-    data: { allowed, envConfigured },
+    data: {
+      allowed,
+      envConfigured: true,
+      collections: permissions.collections,
+    },
   });
 });
 

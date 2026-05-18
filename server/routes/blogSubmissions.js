@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const BlogSubmission = require('../models/BlogSubmission');
-const { requireAuth, requireRole } = require('../middleware/auth');
+const { requireAuth, requireCollectionWrite } = require('../middleware/auth');
 
 router.get('/', async (req, res) => {
   try {
@@ -33,7 +33,7 @@ router.get('/by-slug/:slug', async (req, res) => {
   }
 });
 
-router.post('/', requireAuth, requireRole('super-admin', 'team-member'), async (req, res) => {
+router.post('/', requireAuth, requireCollectionWrite('Blog'), async (req, res) => {
   try {
     const slug = String(req.body.slug || '')
       .trim()

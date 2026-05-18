@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const AdminUser = require('../models/AdminUser');
+const { canReadCollection, canWriteCollection } = require('../lib/collectionPermissions');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'change-this-in-production';
 
@@ -47,6 +48,37 @@ function requireRole(...roles) {
   };
 }
 
+/** Team members need write access on this MongoDB collection (super-admin always allowed). */
+function requireCollectionWrite(collectionName) {
+  return (req, res, next) => {
+    if (!req.admin) {
+      return res.status(401).json({ success: false, error: 'Authentication required' });
+    }
+    if (!canWriteCollection(req.admin, collectionName)) {
+      return res.status(403).json({
+        success: false,
+        error: `You do not have write access to the "${collectionName}" collection.`,
+      });
+    }
+    next();
+  };
+}
+
+function requireCollectionRead(collectionName) {
+  return (req, res, next) => {
+    if (!req.admin) {
+      return res.status(401).json({ success: false, error: 'Authentication required' });
+    }
+    if (!canReadCollection(req.admin, collectionName)) {
+      return res.status(403).json({
+        success: false,
+        error: `You do not have read access to the "${collectionName}" collection.`,
+      });
+    }
+    next();
+  };
+}
+
 function signAdminToken(admin) {
   return jwt.sign(
     {
@@ -87,6 +119,8 @@ function requireBootstrapSuperAdminEmail(req, res, next) {
 module.exports = {
   requireAuth,
   requireRole,
+  requireCollectionWrite,
+  requireCollectionRead,
   requireBootstrapSuperAdminEmail,
   getBootstrapSuperAdminEmail,
   signAdminToken,

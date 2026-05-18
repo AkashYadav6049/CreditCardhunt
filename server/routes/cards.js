@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Card = require('../models/Card');
-const { requireAuth, requireRole } = require('../middleware/auth');
+const { requireAuth, requireCollectionWrite } = require('../middleware/auth');
 
 router.get('/', async (req, res) => {
   try {
@@ -94,7 +94,7 @@ router.get('/:id', async (req, res) => {
   }
 });
 
-router.post('/', requireAuth, requireRole('super-admin', 'team-member'), async (req, res) => {
+router.post('/', requireAuth, requireCollectionWrite('CreditCardListing'), async (req, res) => {
   try {
     const card = new Card({
       ...req.body,
@@ -108,7 +108,7 @@ router.post('/', requireAuth, requireRole('super-admin', 'team-member'), async (
   }
 });
 
-router.put('/:id', requireAuth, requireRole('super-admin', 'team-member'), async (req, res) => {
+router.put('/:id', requireAuth, requireCollectionWrite('CreditCardListing'), async (req, res) => {
   try {
     req.body.lastUpdated = Date.now();
     req.body.updatedBy = req.admin._id;
@@ -125,7 +125,7 @@ router.put('/:id', requireAuth, requireRole('super-admin', 'team-member'), async
   }
 });
 
-router.delete('/:id', requireAuth, requireRole('super-admin', 'team-member'), async (req, res) => {
+router.delete('/:id', requireAuth, requireCollectionWrite('CreditCardListing'), async (req, res) => {
   try {
     const card = await Card.findByIdAndUpdate(
       req.params.id,

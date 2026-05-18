@@ -19,6 +19,17 @@ import {
 } from 'lucide-react';
 import { authAPI, cardsAPI, clearStoredAdminToken, getStoredAdminToken, setStoredAdminToken, teamAPI } from '../services/api';
 import { CreditCard as CreditCardType } from '../data/creditCards';
+import {
+  ASSIGNABLE_COLLECTIONS,
+  type CollectionAccessLevel,
+  type CollectionPermission,
+  canManageCards,
+  emptyPermissionMap,
+  formatPermissionSummary,
+  hasDatabaseAccess,
+  permissionsArrayToMap,
+  permissionsMapToArray,
+} from '../utils/collectionPermissions';
 
 type AdminRole = 'super-admin' | 'team-member';
 
@@ -30,6 +41,9 @@ interface AdminUser {
   role: AdminRole;
   active: boolean;
   lastLogin?: string;
+  collectionPermissions?: CollectionPermission[];
+  databaseAccess?: boolean;
+  canManageCards?: boolean;
 }
 
 type AdminCard = CreditCardType & {
@@ -76,6 +90,7 @@ interface TeamFormState {
   password: string;
   role: AdminRole;
   active: boolean;
+  collectionAccess: Record<string, CollectionAccessLevel>;
 }
 
 const emptyCardForm: CardFormState = {
@@ -116,6 +131,7 @@ const emptyTeamForm: TeamFormState = {
   password: '',
   role: 'team-member',
   active: true,
+  collectionAccess: emptyPermissionMap(),
 };
 
 function normalizeCard(card: any): AdminCard {
@@ -135,6 +151,9 @@ function normalizeUser(user: any): AdminUser {
     role: user.role,
     active: user.active,
     lastLogin: user.lastLogin,
+    collectionPermissions: user.collectionPermissions,
+    databaseAccess: user.databaseAccess,
+    canManageCards: user.canManageCards,
   };
 }
 
@@ -189,6 +208,8 @@ export default function AdminPanel({ onNavigate }: AdminPanelProps = {}) {
   const [teamForm, setTeamForm] = useState<TeamFormState>(emptyTeamForm);
 
   const isSuperAdmin = currentUser?.role === 'super-admin';
+  const userCanManageCards = currentUser ? canManageCards(currentUser) : false;
+  const userHasDatabaseAccess = currentUser ? hasDatabaseAccess(currentUser) : false;
 
   useEffect(() => {
     const bootstrapAuth = async () => {
@@ -373,6 +394,7 @@ export default function AdminPanel({ onNavigate }: AdminPanelProps = {}) {
         password: '',
         role: member.role,
         active: member.active,
+        collectionAccess: permissionsArrayToMap(member.collectionPermissions),
       });
     } else {
       setEditingTeamMember(null);
@@ -388,6 +410,13 @@ export default function AdminPanel({ onNavigate }: AdminPanelProps = {}) {
 
   const handleTeamFieldChange = (field: keyof TeamFormState, value: string | boolean) => {
     setTeamForm((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleCollectionAccessChange = (collection: string, access: CollectionAccessLevel) => {
+    setTeamForm((prev) => ({
+      ...prev,
+      collectionAccess: { ...prev.collectionAccess, [collection]: access },
+    }));
   };
 
   const submitCard = async (event: FormEvent) => {
@@ -481,6 +510,8 @@ export default function AdminPanel({ onNavigate }: AdminPanelProps = {}) {
       password: teamForm.password,
       role: teamForm.role,
       active: teamForm.active,
+      collectionPermissions:
+        teamForm.role === 'super-admin' ? [] : permissionsMapToArray(teamForm.collectionAccess),
     };
 
     if (!payload.name || !payload.email || (!editingTeamMember && !payload.password)) {
@@ -631,7 +662,7 @@ export default function AdminPanel({ onNavigate }: AdminPanelProps = {}) {
               <p className="text-xs uppercase tracking-wide text-gray-400">Role</p>
               <p className="font-semibold capitalize text-gray-900">{currentUser?.role.replace('-', ' ')}</p>
             </div>
-            {onNavigate && (
+            {onNavigate && userHasDatabaseAccess && (
               <button
                 onClick={() => onNavigate('database')}
                 className="inline-flex items-center gap-2 rounded-xl bg-gray-900 px-4 py-3 text-sm font-semibold text-white shadow transition hover:bg-black"
@@ -649,12 +680,14 @@ export default function AdminPanel({ onNavigate }: AdminPanelProps = {}) {
         </div>
 
         <div className="mt-6 flex flex-wrap gap-2">
-          <button
-            onClick={() => setActiveTab('cards')}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition ${activeTab === 'cards' ? 'bg-primary-600 text-white shadow-md' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
-          >
-            <Building2 className="h-4 w-4" /> Cards
-          </button>
+          {(isSuperAdmin || userCanManageCards) && (
+            <button
+              onClick={() => setActiveTab('cards')}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition ${activeTab === 'cards' ? 'bg-primary-600 text-white shadow-md' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
+            >
+              <Building2 className="h-4 w-4" /> Cards
+            </button>
+          )}
           <button
             onClick={() => setActiveTab('team')}
             disabled={!isSuperAdmin}
@@ -665,7 +698,14 @@ export default function AdminPanel({ onNavigate }: AdminPanelProps = {}) {
         </div>
       </header>
 
-      {activeTab === 'cards' && (
+      {activeTab === 'cards' && !userCanManageCards && !isSuperAdmin && (
+        <div className="rounded-3xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
+          You do not have permission to manage credit cards. Open <strong>Database</strong> for collections assigned to
+          your account.
+        </div>
+      )}
+
+      {activeTab === 'cards' && (userCanManageCards || isSuperAdmin) && (
         <section className="space-y-6">
           <div className="flex flex-col gap-3 rounded-3xl border border-gray-100 bg-white p-5 md:flex-row md:items-center md:justify-between">
             <div>
@@ -685,7 +725,8 @@ export default function AdminPanel({ onNavigate }: AdminPanelProps = {}) {
               </div>
               <button
                 onClick={() => openCardForm()}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary-600 to-primary-700 px-4 py-2.5 text-sm font-bold text-white shadow-lg transition hover:from-primary-700 hover:to-primary-800"
+                disabled={!userCanManageCards}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary-600 to-primary-700 px-4 py-2.5 text-sm font-bold text-white shadow-lg transition hover:from-primary-700 hover:to-primary-800 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Plus className="h-4 w-4" /> Add Card
               </button>
@@ -976,7 +1017,54 @@ export default function AdminPanel({ onNavigate }: AdminPanelProps = {}) {
                     <ToggleField label="Active" checked={teamForm.active} onChange={(value) => handleTeamFieldChange('active', value)} />
                   </div>
 
-                  <div className="mt-6 flex flex-wrap items-center gap-3">
+                  {teamForm.role === 'team-member' && (
+                    <div className="mt-6 rounded-2xl border border-gray-200 bg-gray-50 p-4 md:col-span-2">
+                      <p className="mb-1 text-sm font-semibold text-gray-900">MongoDB collection access</p>
+                      <p className="mb-4 text-xs text-gray-500">
+                        Choose which collections this member can open in Database, and whether they can only view or
+                        also edit documents.
+                      </p>
+                      <div className="space-y-3">
+                        {ASSIGNABLE_COLLECTIONS.map((collection) => (
+                          <div
+                            key={collection}
+                            className="flex flex-col gap-2 rounded-xl border border-gray-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between"
+                          >
+                            <span className="text-sm font-medium text-gray-800">{collection}</span>
+                            <div className="flex flex-wrap gap-2">
+                              {(
+                                [
+                                  ['none', 'No access'],
+                                  ['read', 'Read only'],
+                                  ['write', 'Read & write'],
+                                ] as const
+                              ).map(([level, label]) => (
+                                <label
+                                  key={level}
+                                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium ${
+                                    teamForm.collectionAccess[collection] === level
+                                      ? 'border-primary-500 bg-primary-50 text-primary-800'
+                                      : 'border-gray-200 text-gray-600 hover:bg-gray-50'
+                                  }`}
+                                >
+                                  <input
+                                    type="radio"
+                                    name={`perm-${collection}`}
+                                    className="sr-only"
+                                    checked={teamForm.collectionAccess[collection] === level}
+                                    onChange={() => handleCollectionAccessChange(collection, level)}
+                                  />
+                                  {label}
+                                </label>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="mt-6 flex flex-wrap items-center gap-3 md:col-span-2">
                     <button type="submit" className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-primary-600 to-primary-700 px-5 py-3 text-sm font-bold text-white shadow-lg transition hover:from-primary-700 hover:to-primary-800">
                       <Save className="h-4 w-4" /> {editingTeamMember ? 'Update Member' : 'Create Member'}
                     </button>
@@ -1001,6 +1089,7 @@ export default function AdminPanel({ onNavigate }: AdminPanelProps = {}) {
                           <Th>Member</Th>
                           <Th>Email</Th>
                           <Th>Role</Th>
+                          <Th>Database access</Th>
                           <Th>Status</Th>
                           <Th>Last Login</Th>
                           <Th className="text-right">Actions</Th>
@@ -1025,6 +1114,11 @@ export default function AdminPanel({ onNavigate }: AdminPanelProps = {}) {
                               <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-700 capitalize">
                                 {member.role.replace('-', ' ')}
                               </span>
+                            </Td>
+                            <Td className="max-w-xs text-xs text-gray-600">
+                              {member.role === 'super-admin'
+                                ? 'All collections'
+                                : formatPermissionSummary(member.collectionPermissions)}
                             </Td>
                             <Td>
                               <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ${member.active ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-700'}`}>

@@ -2,6 +2,7 @@ const express = require('express');
 const bcrypt = require('bcrypt');
 const AdminUser = require('../models/AdminUser');
 const { requireAuth, requireRole } = require('../middleware/auth');
+const { normalizeCollectionPermissions } = require('../lib/collectionPermissions');
 
 const router = express.Router();
 
@@ -19,7 +20,7 @@ router.get('/', async (req, res) => {
 
 router.post('/', async (req, res) => {
   try {
-    const { name, email, password, role = 'team-member' } = req.body;
+    const { name, email, password, role = 'team-member', collectionPermissions } = req.body;
 
     if (!name || !email || !password) {
       return res.status(400).json({ success: false, error: 'Name, email, and password are required' });
@@ -34,11 +35,15 @@ router.post('/', async (req, res) => {
 
     const passwordHash = await bcrypt.hash(password, 10);
 
+    const resolvedRole = role === 'super-admin' ? 'super-admin' : 'team-member';
+
     const user = await AdminUser.create({
       name: name.trim(),
       email: normalizedEmail,
       passwordHash,
-      role: role === 'super-admin' ? 'super-admin' : 'team-member',
+      role: resolvedRole,
+      collectionPermissions:
+        resolvedRole === 'super-admin' ? [] : normalizeCollectionPermissions(collectionPermissions),
       createdBy: req.admin._id,
       active: true,
     });
@@ -51,7 +56,7 @@ router.post('/', async (req, res) => {
 
 router.put('/:id', async (req, res) => {
   try {
-    const { name, email, password, role, active } = req.body;
+    const { name, email, password, role, active, collectionPermissions } = req.body;
 
     const user = await AdminUser.findById(req.params.id);
     if (!user) {
@@ -63,6 +68,13 @@ router.put('/:id', async (req, res) => {
     if (role !== undefined) user.role = role === 'super-admin' ? 'super-admin' : 'team-member';
     if (active !== undefined) user.active = Boolean(active);
     if (password) user.passwordHash = await bcrypt.hash(password, 10);
+    if (collectionPermissions !== undefined) {
+      user.collectionPermissions =
+        user.role === 'super-admin' ? [] : normalizeCollectionPermissions(collectionPermissions);
+    }
+    if (role === 'super-admin') {
+      user.collectionPermissions = [];
+    }
 
     await user.save();
 
