@@ -205,6 +205,14 @@ export default function App() {
       database: 'Database - Admin Only | CreditCardHunt.in',
     };
     document.title = titles[currentPage] || titles.home;
+
+    const gtag = (window as Window & { gtag?: (...args: unknown[]) => void }).gtag;
+    if (typeof gtag === 'function') {
+      gtag('config', 'G-3LYRV45P2C', {
+        page_path: window.location.pathname + window.location.search,
+        page_title: document.title,
+      });
+    }
   }, [currentPage, filter, selectedCard, currentYear]);
 
   return (

@@ -184,11 +184,19 @@ function attachDistFrontend() {
     console.warn('⚠️  dist/ not found — run `npm run build` before starting the server.');
     return;
   }
-  const oneSignalWorker = path.join(distPath, 'OneSignalSDKWorker.js');
-  if (fs.existsSync(oneSignalWorker)) {
-    app.get('/OneSignalSDKWorker.js', (_req, res) => {
+  const oneSignalWorkerPaths = [
+    path.join(distPath, 'OneSignalSDK-v16-ServiceWorker', 'OneSignalSDKWorker.js'),
+    path.join(distPath, 'OneSignalSDKWorker.js'),
+  ];
+  for (const workerPath of oneSignalWorkerPaths) {
+    if (!fs.existsSync(workerPath)) continue;
+    const route =
+      workerPath.includes('OneSignalSDK-v16-ServiceWorker')
+        ? '/OneSignalSDK-v16-ServiceWorker/OneSignalSDKWorker.js'
+        : '/OneSignalSDKWorker.js';
+    app.get(route, (_req, res) => {
       res.type('application/javascript; charset=utf-8');
-      res.sendFile(oneSignalWorker);
+      res.sendFile(workerPath);
     });
   }
 
