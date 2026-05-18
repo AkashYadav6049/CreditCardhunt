@@ -600,15 +600,6 @@ export default function AdminPanel({ onNavigate }: AdminPanelProps = {}) {
               Sign In
             </button>
           </form>
-
-          <div className="mt-5 rounded-2xl bg-gray-50 p-4 text-xs text-gray-500">
-            <p className="mb-1 font-semibold text-gray-700">First time setup</p>
-            <p>
-              Set <code className="rounded bg-white px-1.5 py-0.5">SUPER_ADMIN_EMAIL</code> and
-              <code className="rounded bg-white px-1.5 py-0.5"> SUPER_ADMIN_PASSWORD</code> in
-              <code className="rounded bg-white px-1.5 py-0.5"> server/.env</code>. The backend will bootstrap the first super admin automatically.
-            </p>
-          </div>
         </div>
       </div>
     );
